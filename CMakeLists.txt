@@ -1,0 +1,43 @@
+cmake_minimum_required (VERSION 3.25)
+project (mcgpu_python LANGUAGES CXX CUDA)
+
+set (CMAKE_CUDA_ARCHITECTURES 75 80 86)
+set (CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(CUDAToolkit 11.1 REQUIRED)
+if (CUDAToolkit_FOUND)
+    message(STATUS "CUDA found: ${CUDAToolkit_VERSION}")
+    message(STATUS "CUDA include dirs: ${CUDAToolkit_INCLUDE_DIRS}")
+    message(STATUS "CUDA libraries: ${CUDAToolkit_LIBRARY_DIR}")
+    add_definitions(-DUSE_CUDA)
+else()
+    message(STATUS "CUDA not found")
+endif()
+
+if(MSVC)
+    set(CXX_FLAGS "/EHsc")
+    set(CMAKE_CXX_FLAGS_DEBUG "/Od /Zi")
+    set(CMAKE_CXX_FLAGS_RELEASE "/O2 /DNDEBUG")
+else()
+    # 对于非MSVC编译器，保持原有的警告选项
+    set(CXX_FLAGS "-Wall -Wextra -Wno-unused-parameter -fexceptions")
+    set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g")
+    set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
+endif()
+message(STATUS "CXX_FLAGS: ${CXX_FLAGS}")
+
+
+string(REPLACE ";" " " CMAKE_CXX_FLAGS "${CXX_FLAGS}")
+set(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
+set(LIBRARY_OUTPUT_PATH ${PROJECT_BINARY_DIR}/lib)
+
+include_directories (${CUDAToolkit_INCLUDE_DIRS} ${PROJECT_SOURCE_DIR}/depends/zlib/inc ${PROJECT_SOURCE_DIR}/depends/cuda_samples)
+link_directories (${CUDAToolkit_LIBRARY_DIR} ${PROJECT_SOURCE_DIR}/depends/zlib/lib)
+link_directories (${PROJECT_SOURCE_DIR}/lib/${CMAKE_BUILD_TYPE})
+
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/lib/${CMAKE_BUILD_TYPE})
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin/${CMAKE_BUILD_TYPE})
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin/${CMAKE_BUILD_TYPE})
+
+add_subdirectory(src)
+add_subdirectory(test)

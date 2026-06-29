@@ -1,0 +1,7 @@
+test
+bin
+.vscode
+mcgpu_python
+output
+build/
+profile/
