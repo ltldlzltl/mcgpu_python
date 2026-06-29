@@ -677,55 +677,7 @@ void read_input(const char *f, ParamStruct &params) {
   }
 
   /////////////////////////////////////////////////////////////////////////////
-
-  // *** Allocate array for the 4 detected images (non-scattered, Compton,
-  // Rayleigh, multiple-scatter):
-  int pixels_per_image = params.detector_data[0].num_pixels.x *
-                         params.detector_data[0].num_pixels.y;
-  params.image_bytes = 4 * pixels_per_image * sizeof(unsigned long long int);
-  (params.image) = (unsigned long long int *)malloc(params.image_bytes);
-  if (params.image == NULL) {
-    printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d pixels "
-           "for the 4 scatter images (%f Mbytes)!!\n\n",
-           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
-    throw std::runtime_error(
-        "Not enough memory to allocate array for 4 scatter images.");
-  } else {
-    printf("       Array for 4 scatter images correctly allocated (%d pixels, "
-           "%f Mbytes)\n",
-           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
-  }
-
-  // *** Allocate dose and dose^2 array if tally active:
-  int num_voxels_ROI =
-      ((int)(params.dose_ROI_x_max - params.dose_ROI_x_min + 1)) *
-      ((int)(params.dose_ROI_y_max - params.dose_ROI_y_min + 1)) *
-      ((int)(params.dose_ROI_z_max - params.dose_ROI_z_min + 1));
-  if ((params.dose_ROI_x_max) > -1) {
-    params.voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
-    (params.voxels_Edep) = (ulonglong2 *)malloc(params.voxels_Edep_bytes);
-    if (params.voxels_Edep == NULL) {
-      printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d voxels "
-             "for the deposited dose (and uncertainty) array (%f Mbytes)!!\n\n",
-             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
-      throw std::runtime_error(
-          "Not enough memory to allocate array for deposited dose.");
-    } else {
-      printf("       Array for the deposited dose ROI (and uncertainty) "
-             "correctly allocated (%d voxels, %f Mbytes)\n",
-             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
-    }
-  } else {
-    (params.voxels_Edep) = 0;
-  }
-
-  // *** Initialize the voxel dose to 0 in the CPU. Not necessary for the CUDA
-  // code if dose matrix init. in the GPU global memory using a GPU kernel, but
-  // needed if using cudaMemcpy.
-  if ((params.dose_ROI_x_max) > -1) {
-    memset(params.voxels_Edep, 0,
-           params.voxels_Edep_bytes); // Init memory space to 0.
-  }
+  fclose(file_ptr);
 
   return;
 }

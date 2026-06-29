@@ -11,7 +11,8 @@
 #include "gpu_functions.h"
 
 MCGPU::MCGPU()
-    : voxel_mat_dens(nullptr), voxel_mat_dens_bytes(0), mfp_table_bytes(-1),
+    : image(nullptr), voxels_Edep(nullptr), voxel_mat_dens(nullptr),
+      voxel_mat_dens_bytes(0), mfp_table_bytes(-1),
       mfp_Woodcock_table_bytes(-1), mfp_table_a(nullptr), mfp_table_b(nullptr),
       mfp_Woodcock_table(nullptr), params(), mean_energy_spectrum(0.0) {
   // -- Declare the pointers to the device global memory, when using the GPU:
@@ -37,6 +38,8 @@ MCGPU::~MCGPU() { clear(); }
 
 void MCGPU::initialize(const char *filename) {
   // cleanup params and pointers
+  CHECK_AND_DELETE(image);
+  CHECK_AND_DELETE(voxels_Edep);
   CHECK_AND_DELETE(voxel_mat_dens);
   voxel_mat_dens_bytes = 0;
   mfp_table_bytes = -1;
@@ -67,6 +70,54 @@ void MCGPU::initialize(const char *filename) {
   // *** Read the input file given in the command line and return the
   // significant data:
   read_input(filename, params);
+  // *** Allocate array for the 4 detected images (non-scattered, Compton,
+  // Rayleigh, multiple-scatter):
+  int pixels_per_image = params.detector_data[0].num_pixels.x *
+                         params.detector_data[0].num_pixels.y;
+  params.image_bytes = 4 * pixels_per_image * sizeof(unsigned long long int);
+  (image) = (unsigned long long int *)malloc(params.image_bytes);
+  if (image == NULL) {
+    printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d pixels "
+           "for the 4 scatter images (%f Mbytes)!!\n\n",
+           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
+    throw std::runtime_error(
+        "Not enough memory to allocate array for 4 scatter images.");
+  } else {
+    printf("       Array for 4 scatter images correctly allocated (%d pixels, "
+           "%f Mbytes)\n",
+           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
+  }
+
+  // *** Allocate dose and dose^2 array if tally active:
+  int num_voxels_ROI =
+      ((int)(params.dose_ROI_x_max - params.dose_ROI_x_min + 1)) *
+      ((int)(params.dose_ROI_y_max - params.dose_ROI_y_min + 1)) *
+      ((int)(params.dose_ROI_z_max - params.dose_ROI_z_min + 1));
+  if ((params.dose_ROI_x_max) > -1) {
+    params.voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
+    (voxels_Edep) = (ulonglong2 *)malloc(params.voxels_Edep_bytes);
+    if (voxels_Edep == NULL) {
+      printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d voxels "
+             "for the deposited dose (and uncertainty) array (%f Mbytes)!!\n\n",
+             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+      throw std::runtime_error(
+          "Not enough memory to allocate array for deposited dose.");
+    } else {
+      printf("       Array for the deposited dose ROI (and uncertainty) "
+             "correctly allocated (%d voxels, %f Mbytes)\n",
+             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+    }
+  } else {
+    (voxels_Edep) = nullptr;
+  }
+
+  // *** Initialize the voxel dose to 0 in the CPU. Not necessary for the CUDA
+  // code if dose matrix init. in the GPU global memory using a GPU kernel, but
+  // needed if using cudaMemcpy.
+  if ((params.dose_ROI_x_max) > -1) {
+    memset(voxels_Edep, 0,
+           params.voxels_Edep_bytes); // Init memory space to 0.
+  }
 
   // *** Read the energy spectrum and initialize its sampling with the Walker
   // aliasing method:
@@ -145,12 +196,12 @@ void MCGPU::run() {
       &mfp_table_data, /*Variables GPU constant memory*/
       voxel_mat_dens, &voxel_mat_dens_device,
       voxel_mat_dens_bytes, /*Variables GPU global memory*/
-      params.image, &image_device, params.image_bytes, mfp_Woodcock_table,
+      image, &image_device, params.image_bytes, mfp_Woodcock_table,
       &mfp_Woodcock_table_device, mfp_Woodcock_table_bytes, mfp_table_a,
       mfp_table_b, &mfp_table_a_device, &mfp_table_b_device, mfp_table_bytes,
       &rayleigh_table, &rayleigh_table_device, &compton_table,
       &compton_table_device, &detector_data_device, &source_data_device,
-      params.voxels_Edep, &voxels_Edep_device, params.voxels_Edep_bytes,
+      voxels_Edep, &voxels_Edep_device, params.voxels_Edep_bytes,
       &params.dose_ROI_x_min, &params.dose_ROI_x_max, &params.dose_ROI_y_min,
       &params.dose_ROI_y_max, &params.dose_ROI_z_min, &params.dose_ROI_z_max,
       materials_dose, &materials_dose_device, params.flag_material_dose,
@@ -360,7 +411,7 @@ void MCGPU::run() {
 
     // -- Copy the simulated image from the GPU memory to the CPU:
     checkCudaErrors(
-        cudaMemcpy(params.image, image_device, params.image_bytes,
+        cudaMemcpy(image, image_device, params.image_bytes,
                    cudaMemcpyDeviceToHost)); // Copy final results to host
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -389,9 +440,8 @@ void MCGPU::run() {
 
     report_image(file_name_output_num_p, params.output_proj_type,
                  params.detector_data, params.source_data, mean_energy_spectrum,
-                 params.image, time_elapsed_MC_loop, params.total_histories,
-                 num_p, params.num_projections, params.D_angle,
-                 params.initial_angle);
+                 image, time_elapsed_MC_loop, params.total_histories, num_p,
+                 params.num_projections, params.D_angle, params.initial_angle);
 
     // *** Clear the image after reporting, unless this is the last projection
     // to simulate:
@@ -409,10 +459,10 @@ void MCGPU::run() {
   if (params.dose_ROI_x_max > -1) {
     clock_kernel = clock();
 
-    checkCudaErrors(cudaMemcpy(
-        params.voxels_Edep, voxels_Edep_device, params.voxels_Edep_bytes,
-        cudaMemcpyDeviceToHost)); // Copy final dose results to host
-                                  // (for every MPI threads)
+    checkCudaErrors(
+        cudaMemcpy(voxels_Edep, voxels_Edep_device, params.voxels_Edep_bytes,
+                   cudaMemcpyDeviceToHost)); // Copy final dose results to host
+                                             // (for every MPI threads)
 
     printf("       ==> CUDA: Time copying dose results from device to host: "
            "%.6f s\n",
@@ -436,7 +486,7 @@ void MCGPU::run() {
     // -- Report the total dose for all the projections:
     report_voxels_dose(
         params.file_dose_output, params.num_projections, &voxel_data,
-        voxel_mat_dens, params.voxels_Edep, time_total_MC_simulation,
+        voxel_mat_dens, voxels_Edep, time_total_MC_simulation,
         params.total_histories, params.dose_ROI_x_min, params.dose_ROI_x_max,
         params.dose_ROI_y_min, params.dose_ROI_y_max, params.dose_ROI_z_min,
         params.dose_ROI_z_max, params.source_data);
