@@ -1,5 +1,6 @@
 #include "file_io.h"
 #include <fstream>
+#include <stdexcept>
 
 void read_input(const char *f, ParamStruct &params) {
   FILE *file_ptr = NULL;
@@ -14,10 +15,7 @@ void read_input(const char *f, ParamStruct &params) {
     printf("\n\n   !!read_input ERROR!! Input file not found or not readable. "
            "Input file name: \'%s\'\n\n",
            f);
-    //  Not finalizing MPI here because we want the execution to fail if there
-    //  is a problem with any MPI thread!!! MPI_Finalize();   // Finalize MPI
-    //  library: no more MPI calls allowed below.
-    exit(-1);
+    throw std::runtime_error("Input file not found or not readable.");
   }
   printf("\n    -- Reading the input file \'%s\':\n", f);
 
@@ -29,7 +27,8 @@ void read_input(const char *f, ParamStruct &params) {
       printf(
           "\n\n   !!read_input ERROR!! Input file is not readable or does not "
           "contain the string \'SECTION SIMULATION CONFIG v.2009-05-12\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Input file is not readable or does not contain "
+                               "the required section.");
     }
   } while (strstr(new_line, "SECTION SIMULATION CONFIG v.2009-05-12") ==
            NULL); // Skip comments and empty lines until the section begins
@@ -55,7 +54,7 @@ void read_input(const char *f, ParamStruct &params) {
         "\n\n   !!read_input ERROR!! The input number of GPU threads per CUDA "
         "block must be a multiple of 32 (warp size). Input value: %d !!\n\n",
         params.num_threads_per_block);
-    exit(-2);
+    throw std::runtime_error("Invalid number of GPU threads per CUDA block.");
   }
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
   sscanf(new_line, "%d",
@@ -67,7 +66,8 @@ void read_input(const char *f, ParamStruct &params) {
     if (new_line_ptr == NULL) {
       printf("\n\n   !!read_input ERROR!! Input file is not readable or does "
              "not contain the string \'SECTION SOURCE v.2011-07-12\'!!\n");
-      exit(-2);
+      throw std::runtime_error(
+          "Input file is not readable or does not contain the SOURCE section.");
     }
   } while (strstr(new_line, "SECTION SOURCE v.2011-07-12") ==
            NULL); // Skip comments and empty lines until the section begins
@@ -109,14 +109,14 @@ void read_input(const char *f, ParamStruct &params) {
            "[0,180] deg.!\n");
     printf("                       theta_aperture = %lf, phi_aperture = %lf\n",
            theta_aperture, phi_aperture);
-    exit(-2);
+    throw std::runtime_error("Invalid polar aperture angle.");
   }
   if (phi_aperture > 360.0) {
     printf("\n\n   !!read_input ERROR!! Input azimuthal aperture must be in "
            "[0,360] deg.!\n");
     printf("                       theta_aperture = %lf, phi_aperture = %lf\n",
            theta_aperture, phi_aperture);
-    exit(-2);
+    throw std::runtime_error("Invalid azimuthal aperture angle.");
   }
 
   // Entering a negative theta_aperture or phi_aperture, the emitted fan beam
@@ -159,7 +159,8 @@ void read_input(const char *f, ParamStruct &params) {
       printf(
           "\n\n   !!read_input ERROR!! Input file is not readable or does not "
           "contain the string \'SECTION IMAGE DETECTOR v.2009-12-02\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Input file is not readable or does not contain "
+                               "the DETECTOR section.");
     }
   } while (strstr(new_line, "SECTION IMAGE DETECTOR v.2009-12-02") ==
            NULL); // Skip comments and empty lines until the section begins
@@ -189,7 +190,7 @@ void read_input(const char *f, ParamStruct &params) {
            params.detector_data[0].num_pixels.x,
            params.detector_data[0].num_pixels.y,
            params.detector_data[0].total_num_pixels);
-    exit(-2);
+    throw std::runtime_error("Invalid number of pixels in the detector.");
   }
 
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
@@ -223,7 +224,7 @@ void read_input(const char *f, ParamStruct &params) {
     printf("\n\n   !!read_input ERROR!! The source-to-detector distance must "
            "be positive. Input: sdd=%f!!\n\n",
            params.detector_data[0].sdd);
-    exit(-2);
+    throw std::runtime_error("Invalid source-to-detector distance.");
   }
 
   if ((theta_aperture < -1.0e-7) ||
@@ -259,7 +260,8 @@ void read_input(const char *f, ParamStruct &params) {
       printf(
           "\n\n   !!read_input ERROR!! Input file is not readable or does not "
           "contain the string \'SECTION CT SCAN TRAJECTORY v.2011-10-25\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Input file is not readable or does not contain "
+                               "the TRAJECTORY section.");
     }
   } while (strstr(new_line, "SECTION CT SCAN TRAJECTORY v.2011-10-25") ==
            NULL); // Skip comments and empty lines until the section begins
@@ -280,7 +282,8 @@ void read_input(const char *f, ParamStruct &params) {
         "CT scans when the source direction is perpendicular to the Z axis "
         "(ie, w=0).\n\n\n"); // The reconstructed planes are always parallel to
                              // the XY plane.\n");
-    exit(-2);
+    throw std::runtime_error(
+        "Invalid source direction for CT scan simulation.");
   }
   if (fabs(params.num_projections) > MAX_NUM_PROJECTIONS) {
     printf("\n\n   !!read_input ERROR!! The input number of projections is too "
@@ -291,7 +294,8 @@ void read_input(const char *f, ParamStruct &params) {
            "projections to be simulated because the source, detector data for "
            "each projection is stored in global memory and transfered to "
            "shared memory for each projection.\n\n");
-    exit(-2);
+    throw std::runtime_error("Invalid number of projections. Increase "
+                             "MAX_NUM_PROJECTIONS in the header file.");
   }
 
   if (params.num_projections != 1) {
@@ -326,17 +330,6 @@ void read_input(const char *f, ParamStruct &params) {
            &params.angularROI_1); // ANGLES OF INTEREST (projections outside
                                   // this interval will be skipped)
 
-    // if (*angularROI_0<-0.001 || *angularROI_1>360.001)
-    // {
-    //   MASTER_THREAD printf("\n\n   !!read_input ERROR!! The angles in the
-    //   angular region of interest must be in the interval [0,360]. Input: %f,
-    //   %f.\n\n\n", *angularROI_0, *angularROI_1);   // // The reconstructed
-    //   planes are always parallel to the XY plane.\n"); #ifdef USING_MPI
-    //     MPI_Finalize();
-    //   #endif
-    //   exit(-2);
-    // }
-
     params.angularROI_0 =
         (params.angularROI_0 - 0.00001) *
         DEG2RAD; // Store the angles of interest in radians, increasing a little
@@ -353,7 +346,7 @@ void read_input(const char *f, ParamStruct &params) {
       printf("\n\n   !!read_input ERROR!! Invalid source-to-rotation axis "
              "distance! Input: %f (sdd=%f).\n\n\n",
              params.SRotAxisD, params.detector_data[0].sdd);
-      exit(-2);
+      throw std::runtime_error("Invalid source-to-rotation axis distance.");
     }
 
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
@@ -377,7 +370,8 @@ void read_input(const char *f, ParamStruct &params) {
       printf(
           "\n\n   !!read_input ERROR!! Input file is not readable or does not "
           "contain the string \'SECTION DOSE DEPOSITION v.2012-12-12\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Input file is not readable or does not contain "
+                               "the DOSE DEPOSITION section.");
     }
 
     if (strstr(new_line, "SECTION DOSE DEPOSITION v.2011-02-18") !=
@@ -389,7 +383,8 @@ void read_input(const char *f, ParamStruct &params) {
              "v.2011-02-18]\n\n    for these two lines:\n         [SECTION "
              "DOSE DEPOSITION v.2012-12-12]\n         NO                       "
              "       # TALLY MATERIAL DOSE? [YES/NO]\n\n");
-      exit(-2);
+      throw std::runtime_error(
+          "Please update the input file to the new version of MC-GPU (v1.3).");
     }
 
   } while (strstr(new_line, "SECTION DOSE DEPOSITION v.2012-12-12") ==
@@ -415,7 +410,8 @@ void read_input(const char *f, ParamStruct &params) {
            "dose and 3D voxel dose tallies.\n                        Input "
            "text: %s\n\n",
            new_line);
-    exit(-2);
+    throw std::runtime_error(
+        "Invalid input for material dose deposition tally.");
   }
 
   new_line_ptr =
@@ -462,7 +458,8 @@ void read_input(const char *f, ParamStruct &params) {
              params.dose_ROI_z_min + 1,
              params.dose_ROI_z_max +
                  1); // Show ROI with index=1 for the first voxel instead of 0.
-      exit(-2);
+      throw std::runtime_error(
+          "Invalid region-of-interest for dose deposition.");
     }
     if (((params.dose_ROI_x_min) == (params.dose_ROI_x_max)) &&
         ((params.dose_ROI_y_min) == (params.dose_ROI_y_max)) &&
@@ -493,7 +490,7 @@ void read_input(const char *f, ParamStruct &params) {
            "dose and 3D voxel dose tallies.\n                        Input "
            "text: %s\n\n",
            new_line);
-    exit(-2);
+    throw std::runtime_error("Invalid input for dose deposition tally.");
   }
   printf("\n");
 
@@ -504,7 +501,8 @@ void read_input(const char *f, ParamStruct &params) {
       printf("\n\n   !!read_input ERROR!! Input file is not readable or does "
              "not contain the string \'SECTION VOXELIZED GEOMETRY FILE "
              "v.2009-11-30\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Input file is not readable or does not contain "
+                               "the VOXELIZED GEOMETRY FILE section.");
     }
   } while (strstr(new_line, "SECTION VOXELIZED GEOMETRY FILE v.2009-11-30") ==
            NULL); // Skip comments and empty lines until the section begins
@@ -518,7 +516,8 @@ void read_input(const char *f, ParamStruct &params) {
     if (new_line_ptr == NULL) {
       printf("\n\n   !!read_input ERROR!! Input file is not readable or does "
              "not contain the string \'SECTION MATERIAL FILE LIST\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Input file is not readable or does not contain "
+                               "the MATERIAL FILE LIST section.");
     }
   } while (strstr(new_line, "SECTION MATERIAL") ==
            NULL); // Skip comments and empty lines until the section begins
@@ -689,7 +688,8 @@ void read_input(const char *f, ParamStruct &params) {
     printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d pixels "
            "for the 4 scatter images (%f Mbytes)!!\n\n",
            pixels_per_image, params.image_bytes / (1024.f * 1024.f));
-    exit(-2);
+    throw std::runtime_error(
+        "Not enough memory to allocate array for 4 scatter images.");
   } else {
     printf("       Array for 4 scatter images correctly allocated (%d pixels, "
            "%f Mbytes)\n",
@@ -708,7 +708,8 @@ void read_input(const char *f, ParamStruct &params) {
       printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d voxels "
              "for the deposited dose (and uncertainty) array (%f Mbytes)!!\n\n",
              num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
-      exit(-2);
+      throw std::runtime_error(
+          "Not enough memory to allocate array for deposited dose.");
     } else {
       printf("       Array for the deposited dose ROI (and uncertainty) "
              "correctly allocated (%d voxels, %f Mbytes)\n",
@@ -846,7 +847,7 @@ void load_voxels(char *file_name_voxels, float *density_max,
   if (file_ptr == NULL) {
     printf("\n\n   !! fopen ERROR load_voxels!! File %s does not exist!!\n",
            file_name_voxels);
-    exit(-2);
+    throw std::runtime_error("Voxel file does not exist.");
   }
   printf("\n    -- Reading voxel file \'%s\':\n", file_name_voxels);
   if (strstr(file_name_voxels, ".gz") == NULL)
@@ -859,7 +860,7 @@ void load_voxels(char *file_name_voxels, float *density_max,
     if (new_line_ptr == NULL) {
       printf("\n\n   !!Reading ERROR load_voxels!! File is not readable or "
              "does not contain the string \'[SECTION VOXELS HEADER\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Invalid voxel file format.");
     }
   } while (strstr(new_line, "[SECTION VOXELS") ==
            NULL); // Skip comments and empty lines until the header begins
@@ -877,7 +878,7 @@ void load_voxels(char *file_name_voxels, float *density_max,
     if (new_line_ptr == NULL) {
       printf("\n\n   !!Reading ERROR load_voxels!! File is not readable or "
              "does not contain the string \'[END OF VXH SECTION]\'!!\n");
-      exit(-2);
+      throw std::runtime_error("Invalid voxel file format.");
     }
   } while (strstr(new_line, "[END OF VXH SECTION") ==
            NULL); // Skip rest of the header
@@ -950,7 +951,7 @@ void load_voxels(char *file_name_voxels, float *density_max,
            (voxel_data->num_voxels.x * voxel_data->num_voxels.y *
             voxel_data->num_voxels.z),
            (*voxel_mat_dens_bytes) / (1024.f * 1024.f));
-    exit(-2);
+    throw std::runtime_error("Not enough memory to allocate voxels.");
   }
   printf("\n    -- Initializing the voxel material and density vector (%f "
          "Mbytes)...\n",
@@ -986,20 +987,20 @@ void load_voxels(char *file_name_voxels, float *density_max,
           printf("\n\n   !!ERROR load_voxels!! Voxel material number too "
                  "high!! #mat=%d, MAX_MATERIALS=%d, voxel number=%d\n\n",
                  dummy_material, MAX_MATERIALS, read_lines + 1);
-          exit(-2);
+          throw std::runtime_error("Voxel material number too high.");
         }
         if (dummy_material < 1) {
           printf("\n\n   !!ERROR load_voxels!! Voxel material number can not "
                  "be zero or negative!! #mat=%d, voxel number=%dd\n\n",
                  dummy_material, read_lines + 1);
-          exit(-2);
+          throw std::runtime_error("Invalid voxel material number.");
         }
 
         if (dummy_density < 1.0e-9f) {
           printf("\n\n   !!ERROR load_voxels!! Voxel density can not be 0 or "
                  "negative: #mat=%d, density=%f, voxel number=%d\n\n",
                  dummy_material, dummy_density, read_lines + 1);
-          exit(-2);
+          throw std::runtime_error("Invalid voxel density.");
         }
 
         if (dummy_density > density_max[dummy_material - 1])
@@ -1096,7 +1097,7 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
     if (file_ptr == NULL) {
       printf("\n\n   !!fopen ERROR!! File %d \'%s\' does not exist!!\n", mat,
              file_name_materials[mat]);
-      exit(-2);
+      throw std::runtime_error("Material file does not exist.");
     }
     do {
       new_line_ptr =
@@ -1105,7 +1106,7 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
       if (new_line_ptr == NULL) {
         printf("\n\n   !!Reading ERROR!! File is not readable or does not "
                "contain the string \'[NOMINAL DENSITY\'!!\n");
-        exit(-2);
+        throw std::runtime_error("Invalid material file format.");
       }
     } while (strstr(new_line, "[NOMINAL DENSITY") ==
              NULL); // Skip rest of the header
@@ -1161,7 +1162,7 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
         printf("\n\n   !!load_material ERROR!! Too many energy bins (Input "
                "bins=%d): increase parameter MAX_ENERGYBINS_RAYLEIGH=%d!!\n\n",
                input_num_values, MAX_ENERGYBINS_RAYLEIGH);
-        exit(-2);
+        throw std::runtime_error("Too many energy bins in material file.");
       }
 
       if ((NULL == *mfp_Woodcock_table_ptr) || (NULL == *mfp_table_a_ptr) ||
@@ -1169,7 +1170,8 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
         printf("\n\n   !!malloc ERROR!! Not enough memory to allocate the "
                "linear interpolation data: %d bytes!!\n\n",
                (*mfp_Woodcock_table_bytes + 2 * (*mfp_table_bytes)));
-        exit(-2);
+        throw std::runtime_error(
+            "Not enough memory to allocate linear interpolation data.");
       } else {
         printf("                Linear interpolation data correctly allocated "
                "(%f Mbytes)\n",
@@ -1188,7 +1190,8 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
                "values given in material \'%s\': input=%d, expected=%d\n",
                file_name_materials[mat], input_num_values,
                mfp_table_data->num_values);
-        exit(-2);
+        throw std::runtime_error(
+            "Incorrect number of energy values in material file.");
       }
     }
 
@@ -1240,7 +1243,8 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
           printf("\n\n   !!load_material ERROR!! Incorrect first energy value "
                  "given in material \'%s\': input=%f, expected=%f\n",
                  file_name_materials[mat], d_energy, mfp_table_data->e0);
-          exit(-2);
+          throw std::runtime_error(
+              "Incorrect first energy value in material file.");
         }
       } else if (1 == i) {
         delta_e = d_energy - e_last;
@@ -1257,7 +1261,8 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
               "delta: %f , New delta: %f, Energy: %f ; Rel.Dif=%f\n",
               i, delta_e, (d_energy - e_last), d_energy,
               ((fabs((d_energy - e_last) - delta_e)) / delta_e));
-          exit(-2);
+          throw std::runtime_error(
+              "Non-constant energy step in material file.");
         }
       }
       e_last = d_energy;
@@ -1314,7 +1319,7 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
         printf("\n\n   !!End-of-file ERROR!! Rayleigh data not found: \"#[DATA "
                "VALUES...\" in file \'%s\'. Last line read: %s\n\n",
                file_name_materials[mat], new_line);
-        exit(-2);
+        throw std::runtime_error("Rayleigh data not found.");
       }
     } while (strstr(new_line, "[DATA VALUES") ==
              NULL); // Skip all lines until this text is found
@@ -1329,7 +1334,7 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
              "different than the allocated space: input=%d, NP_RAYLEIGH=%d. "
              "File=\'%s\'\n",
              input_rayleigh_values, NP_RAYLEIGH, file_name_materials[mat]);
-      exit(-2);
+      throw std::runtime_error("Incorrect number of Rayleigh sampling values.");
     }
     new_line_ptr =
         gzgets(file_ptr, new_line,
@@ -1360,7 +1365,7 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
         printf("\n\n   !!End-of-file ERROR!! Compton data not found: \"[NUMBER "
                "OF SHELLS]\" in file \'%s\'. Last line read: %s\n\n",
                file_name_materials[mat], new_line);
-        exit(-2);
+        throw std::runtime_error("Compton data not found.");
       }
     } while (strstr(new_line, "[NUMBER OF SHELLS") ==
              NULL); // Skip all lines until this text is found
@@ -1370,7 +1375,7 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
       printf("\n\n   !!ERROR!! Too many shells for Compton interactions in "
              "file \'%s\': input=%d, MAX_SHELLS=%d\n",
              file_name_materials[mat], input_num_shells, MAX_SHELLS);
-      exit(-2);
+      throw std::runtime_error("Too many shells for Compton interactions.");
     }
     compton_table_ptr->noscco[mat] =
         input_num_shells; // Store number of shells for this material in
@@ -1475,7 +1480,7 @@ int report_image(char *file_name_output, int r_output_proj_type,
       printf(
           "\n\n   !!fopen ERROR report_image!! File %s can not be opened!!\n",
           file_name_output);
-      exit(-3);
+      throw std::runtime_error("report_image file can not be opened.");
     }
 
     fprintf(file_ptr, "# \n");
@@ -1625,7 +1630,8 @@ int report_image(char *file_name_output, int r_output_proj_type,
       printf("\n\n   !!fopen ERROR report_image!! Binary file %s can not be "
              "opened for writing!!\n",
              file_binary);
-      exit(-3);
+      throw std::runtime_error(
+          "report_image binary file can not be opened for writing.");
     }
 
     int i;
@@ -1727,7 +1733,7 @@ int report_voxels_dose(char *file_dose_output, int num_projections,
     printf("\n\n   !!fopen ERROR report_voxels_dose!! File %s can not be "
            "opened!!\n",
            file_dose_output);
-    exit(-3);
+    throw std::runtime_error("report_voxels_dose file can not be opened.");
   }
 
   // -- Binary output:                                         // !!BINARY!!
@@ -1742,7 +1748,8 @@ int report_voxels_dose(char *file_dose_output, int num_projections,
     printf("\n\n   !!fopen ERROR report_voxels_dose!! Binary file %s can not "
            "be opened!!\n",
            file_dose_output);
-    exit(-3);
+    throw std::runtime_error(
+        "report_voxels_dose binary file can not be opened for writing.");
   }
 
   int DX = dose_ROI_x_max - dose_ROI_x_min + 1,
