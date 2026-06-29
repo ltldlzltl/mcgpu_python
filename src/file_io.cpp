@@ -2,55 +2,6 @@
 #include <fstream>
 
 void read_input(const char *f, ParamStruct &params) {
-  read_input(
-      f, &params.total_histories, &params.seed_input, &params.gpu_id,
-      &params.num_threads_per_block, &params.histories_per_thread,
-      params.detector_data, &params.image, &params.image_bytes,
-      params.source_data, &params.source_energy_data, params.file_name_voxels,
-      params.file_name_materials, params.file_name_output,
-      params.output_proj_type, params.file_name_espc, &params.num_projections,
-      &params.D_angle, &params.angularROI_0, &params.angularROI_1,
-      &params.initial_angle, &params.voxels_Edep, &params.voxels_Edep_bytes,
-      params.file_dose_output, &params.dose_ROI_x_min, &params.dose_ROI_x_max,
-      &params.dose_ROI_y_min, &params.dose_ROI_y_max, &params.dose_ROI_z_min,
-      &params.dose_ROI_z_max, &params.SRotAxisD,
-      &params.vertical_translation_per_projection, &params.flag_material_dose);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-//! Read the input file given in the command line and return the significant
-//! data. Example input file:
-//!
-//!    1000000          [Total number of histories to simulate]
-//!    geometry.vox     [Voxelized geometry file name]
-//!    material.mat     [Material data file name]
-//!
-//!       @param[in] argv   Command line parameters: name of input file
-//!       @param[out] total_histories  Total number of particles to simulate
-//!       @param[out] seed_input   Input random number generator seed
-//!       @param[out] num_threads_per_block   Number of CUDA threads for each
-//!       GPU block
-//!       @param[out] detector_data
-//!       @param[out] image
-//!       @param[out] source_data
-//!       @param[out] file_name_voxels
-//!       @param[out] file_name_materials
-//!       @param[out] file_name_output
-////////////////////////////////////////////////////////////////////////////////
-void read_input(
-    const char *f, unsigned long long *total_histories, int *seed_input,
-    int *gpu_id, int *num_threads_per_block, int *histories_per_thread,
-    detector_struct *detector_data, unsigned long long **image_ptr,
-    int *image_bytes, source_struct *source_data,
-    source_energy_struct *source_energy_data, char *file_name_voxels,
-    char file_name_materials[MAX_MATERIALS][250], char *file_name_output,
-    int &output_proj_type, char *file_name_espc, int *num_projections,
-    double *D_angle, double *angularROI_0, double *angularROI_1,
-    double *initial_angle, ulonglong2 **voxels_Edep_ptr, int *voxels_Edep_bytes,
-    char *file_dose_output, short *dose_ROI_x_min, short *dose_ROI_x_max,
-    short *dose_ROI_y_min, short *dose_ROI_y_max, short *dose_ROI_z_min,
-    short *dose_ROI_z_max, double *SRotAxisD,
-    double *vertical_translation_per_projection, int *flag_material_dose) {
   FILE *file_ptr = NULL;
   char new_line[250];
   char *new_line_ptr = NULL;
@@ -84,28 +35,31 @@ void read_input(
            NULL); // Skip comments and empty lines until the section begins
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
   sscanf(new_line, "%lf", &dummy_double);
-  *total_histories =
+  params.total_histories =
       (unsigned long long int)(dummy_double +
                                0.0001); // Maximum unsigned long long value:
                                         // 18446744073709551615
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
   sscanf(new_line, "%d",
-         seed_input); // Set the RANECU PRNG seed (the same seed will be used to
-                      // init the 2 MLCGs in RANECU)
+         &params.seed_input); // Set the RANECU PRNG seed (the same seed will be
+                              // used to init the 2 MLCGs in RANECU)
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  sscanf(new_line, "%d", gpu_id); // GPU NUMBER WHERE SIMULATION WILL RUN
+  sscanf(new_line, "%d",
+         &params.gpu_id); // GPU NUMBER WHERE SIMULATION WILL RUN
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  sscanf(new_line, "%d", num_threads_per_block); // GPU THREADS PER CUDA BLOCK
+  sscanf(new_line, "%d",
+         &params.num_threads_per_block); // GPU THREADS PER CUDA BLOCK
 
-  if ((*num_threads_per_block % 32) != 0) {
+  if ((params.num_threads_per_block % 32) != 0) {
     printf(
         "\n\n   !!read_input ERROR!! The input number of GPU threads per CUDA "
         "block must be a multiple of 32 (warp size). Input value: %d !!\n\n",
-        *num_threads_per_block);
+        params.num_threads_per_block);
     exit(-2);
   }
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  sscanf(new_line, "%d", histories_per_thread); // HISTORIES PER GPU THREAD
+  sscanf(new_line, "%d",
+         &params.histories_per_thread); // HISTORIES PER GPU THREAD
 
   // -- Init. [SECTION SOURCE v.2009-05-12]:
   do {
@@ -120,28 +74,29 @@ void read_input(
 
   new_line_ptr =
       fgets_trimmed(new_line, 250, file_ptr); // X-RAY ENERGY SPECTRUM FILE
-  trim_name(new_line, file_name_espc);
+  trim_name(new_line, params.file_name_espc);
 
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  sscanf(new_line, "%f %f %f", &source_data[0].position.x,
-         &source_data[0].position.y,
-         &source_data[0].position.z); // SOURCE POSITION: X Y Z [cm]
+  sscanf(new_line, "%f %f %f", &params.source_data[0].position.x,
+         &params.source_data[0].position.y,
+         &params.source_data[0].position.z); // SOURCE POSITION: X Y Z [cm]
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  sscanf(new_line, "%f %f %f", &source_data[0].direction.x,
-         &source_data[0].direction.y,
-         &source_data[0].direction.z); // SOURCE DIRECTION COSINES: U V W
+  sscanf(new_line, "%f %f %f", &params.source_data[0].direction.x,
+         &params.source_data[0].direction.y,
+         &params.source_data[0].direction.z); // SOURCE DIRECTION COSINES: U V W
   // -- Normalize the input beam direction to 1:
-  dummy_double =
-      1.0 /
-      sqrt((double)(source_data[0].direction.x * source_data[0].direction.x +
-                    source_data[0].direction.y * source_data[0].direction.y +
-                    source_data[0].direction.z * source_data[0].direction.z));
-  source_data[0].direction.x =
-      (float)(((double)source_data[0].direction.x) * dummy_double);
-  source_data[0].direction.y =
-      (float)(((double)source_data[0].direction.y) * dummy_double);
-  source_data[0].direction.z =
-      (float)(((double)source_data[0].direction.z) * dummy_double);
+  dummy_double = 1.0 / sqrt((double)(params.source_data[0].direction.x *
+                                         params.source_data[0].direction.x +
+                                     params.source_data[0].direction.y *
+                                         params.source_data[0].direction.y +
+                                     params.source_data[0].direction.z *
+                                         params.source_data[0].direction.z));
+  params.source_data[0].direction.x =
+      (float)(((double)params.source_data[0].direction.x) * dummy_double);
+  params.source_data[0].direction.y =
+      (float)(((double)params.source_data[0].direction.y) * dummy_double);
+  params.source_data[0].direction.z =
+      (float)(((double)params.source_data[0].direction.z) * dummy_double);
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
 
   // Read input fan beam polar (theta) and azimuthal (phi) aperture angles
@@ -171,29 +126,30 @@ void read_input(
   // (0,1,0), ie, THETA_0=90, PHI_0=90
   //     Using the algorithm used in PENMAIN.f, from penelope 2008 (by F.
   //     Salvat).
-  source_data[0].cos_theta_low =
+  params.source_data[0].cos_theta_low =
       (float)(cos((90.0 - 0.5 * theta_aperture) * DEG2RAD));
-  source_data[0].D_cos_theta =
-      (float)(-2.0 *
-              source_data[0].cos_theta_low); // Theta aperture is symetric above
-                                             // and below 90 deg
-  source_data[0].phi_low = (float)((90.0 - 0.5 * phi_aperture) * DEG2RAD);
-  source_data[0].D_phi = (float)(phi_aperture * DEG2RAD);
-  source_data[0].max_height_at_y1cm =
+  params.source_data[0].D_cos_theta =
+      (float)(-2.0 * params.source_data[0]
+                         .cos_theta_low); // Theta aperture is symetric above
+                                          // and below 90 deg
+  params.source_data[0].phi_low =
+      (float)((90.0 - 0.5 * phi_aperture) * DEG2RAD);
+  params.source_data[0].D_phi = (float)(phi_aperture * DEG2RAD);
+  params.source_data[0].max_height_at_y1cm =
       (float)(tan(0.5 * theta_aperture * DEG2RAD));
 
   // If a pencil beam is input, convert the 0 angle to a very small square beam
   // to avoid precission errors:
   if (fabs(theta_aperture) < 1.0e-7) {
     theta_aperture = +1.00e-7;
-    source_data[0].cos_theta_low = 0.0f; // = cos(90-0)
-    source_data[0].D_cos_theta = 0.0f;
-    source_data[0].max_height_at_y1cm = 0.0f;
+    params.source_data[0].cos_theta_low = 0.0f; // = cos(90-0)
+    params.source_data[0].D_cos_theta = 0.0f;
+    params.source_data[0].max_height_at_y1cm = 0.0f;
   }
   if (fabs(phi_aperture) < 1.0e-7) {
     phi_aperture = +1.00e-7;
-    source_data[0].phi_low = (float)(90.0 * DEG2RAD);
-    source_data[0].D_phi = 0.0f;
+    params.source_data[0].phi_low = (float)(90.0 * DEG2RAD);
+    params.source_data[0].D_phi = 0.0f;
   }
 
   // -- Init. [SECTION IMAGE DETECTOR v.2009-12-02]:
@@ -209,57 +165,64 @@ void read_input(
            NULL); // Skip comments and empty lines until the section begins
   // add output proj file type control flag by Hao SL
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  sscanf(new_line, "%d", &output_proj_type);
+  sscanf(new_line, "%d", &params.output_proj_type);
   // add output proj file type control flag by Hao SL
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  trim_name(new_line, file_name_output); // OUTPUT IMAGE FILE NAME (no spaces)
+  trim_name(new_line,
+            params.file_name_output); // OUTPUT IMAGE FILE NAME (no spaces)
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
   float dummy_num_pixels_x,
       dummy_num_pixels_y; // Read input pixel number as float and truncated to
                           // integer
   sscanf(new_line, "%f %f", &dummy_num_pixels_x,
          &dummy_num_pixels_y); // NUMBER OF PIXELS IN THE IMAGE: Nx Nz
-  detector_data[0].num_pixels.x = (int)(dummy_num_pixels_x + 0.001f);
-  detector_data[0].num_pixels.y = (int)(dummy_num_pixels_y + 0.001f);
-  detector_data[0].total_num_pixels =
-      detector_data[0].num_pixels.x * detector_data[0].num_pixels.y;
+  params.detector_data[0].num_pixels.x = (int)(dummy_num_pixels_x + 0.001f);
+  params.detector_data[0].num_pixels.y = (int)(dummy_num_pixels_y + 0.001f);
+  params.detector_data[0].total_num_pixels =
+      params.detector_data[0].num_pixels.x *
+      params.detector_data[0].num_pixels.y;
 
-  if (detector_data[0].total_num_pixels < 1 ||
-      detector_data[0].total_num_pixels > 99999999) {
+  if (params.detector_data[0].total_num_pixels < 1 ||
+      params.detector_data[0].total_num_pixels > 99999999) {
     printf("\n\n   !!read_input ERROR!! The input number of pixels is "
            "incorrect. Input: X_pix = %d, Y_pix = %d, total_num_pix = %d!!\n\n",
-           detector_data[0].num_pixels.x, detector_data[0].num_pixels.y,
-           detector_data[0].total_num_pixels);
+           params.detector_data[0].num_pixels.x,
+           params.detector_data[0].num_pixels.y,
+           params.detector_data[0].total_num_pixels);
     exit(-2);
   }
 
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  sscanf(new_line, "%f %f", &detector_data[0].width_X,
-         &detector_data[0].height_Z); // IMAGE SIZE (width, height): Dx Dz [cm]
-  detector_data[0].inv_pixel_size_X =
-      detector_data[0].num_pixels.x / detector_data[0].width_X;
-  detector_data[0].inv_pixel_size_Z =
-      detector_data[0].num_pixels.y / detector_data[0].height_Z;
+  sscanf(new_line, "%f %f", &params.detector_data[0].width_X,
+         &params.detector_data[0]
+              .height_Z); // IMAGE SIZE (width, height): Dx Dz [cm]
+  params.detector_data[0].inv_pixel_size_X =
+      params.detector_data[0].num_pixels.x / params.detector_data[0].width_X;
+  params.detector_data[0].inv_pixel_size_Z =
+      params.detector_data[0].num_pixels.y / params.detector_data[0].height_Z;
 
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
   sscanf(new_line, "%f",
-         &detector_data[0]
+         &params.detector_data[0]
               .sdd); // SOURCE-TO-DETECTOR DISTANCE [cm] (detector set in front
                      // of the source, normal to the input direction)
 
   float3 detector_center; // Center of the detector straight ahead of the focal
                           // spot.
-  detector_center.x = source_data[0].position.x +
-                      source_data[0].direction.x * detector_data[0].sdd;
-  detector_center.y = source_data[0].position.y +
-                      source_data[0].direction.y * detector_data[0].sdd;
-  detector_center.z = source_data[0].position.z +
-                      source_data[0].direction.z * detector_data[0].sdd;
+  detector_center.x =
+      params.source_data[0].position.x +
+      params.source_data[0].direction.x * params.detector_data[0].sdd;
+  detector_center.y =
+      params.source_data[0].position.y +
+      params.source_data[0].direction.y * params.detector_data[0].sdd;
+  detector_center.z =
+      params.source_data[0].position.z +
+      params.source_data[0].direction.z * params.detector_data[0].sdd;
 
-  if ((detector_data[0].sdd) < 1.0e-6) {
+  if ((params.detector_data[0].sdd) < 1.0e-6) {
     printf("\n\n   !!read_input ERROR!! The source-to-detector distance must "
            "be positive. Input: sdd=%f!!\n\n",
-           detector_data[0].sdd);
+           params.detector_data[0].sdd);
     exit(-2);
   }
 
@@ -267,22 +230,25 @@ void read_input(
       (phi_aperture < -1.0e-7)) // If we enter a negative angle, the fan beam
                                 // will cover exactly the detector surface.
   {
-    theta_aperture =
-        2.0 * atan(0.5 * detector_data[0].height_Z / (detector_data[0].sdd)) *
-        RAD2DEG; // Optimum angles
-    phi_aperture =
-        2.0 * atan(0.5 * detector_data[0].width_X / (detector_data[0].sdd)) *
-        RAD2DEG;
+    theta_aperture = 2.0 *
+                     atan(0.5 * params.detector_data[0].height_Z /
+                          (params.detector_data[0].sdd)) *
+                     RAD2DEG; // Optimum angles
+    phi_aperture = 2.0 *
+                   atan(0.5 * params.detector_data[0].width_X /
+                        (params.detector_data[0].sdd)) *
+                   RAD2DEG;
 
-    source_data[0].cos_theta_low =
+    params.source_data[0].cos_theta_low =
         (float)(cos((90.0 - 0.5 * theta_aperture) * DEG2RAD));
-    source_data[0].D_cos_theta =
-        (float)(-2.0 *
-                source_data[0].cos_theta_low); // Theta aperture is symetric
-                                               // above and below 90 deg
-    source_data[0].phi_low = (float)((90.0 - 0.5 * phi_aperture) * DEG2RAD);
-    source_data[0].D_phi = (float)(phi_aperture * DEG2RAD);
-    source_data[0].max_height_at_y1cm =
+    params.source_data[0].D_cos_theta =
+        (float)(-2.0 * params.source_data[0]
+                           .cos_theta_low); // Theta aperture is symetric
+                                            // above and below 90 deg
+    params.source_data[0].phi_low =
+        (float)((90.0 - 0.5 * phi_aperture) * DEG2RAD);
+    params.source_data[0].D_phi = (float)(phi_aperture * DEG2RAD);
+    params.source_data[0].max_height_at_y1cm =
         (float)(tan(0.5 * theta_aperture * DEG2RAD));
   }
 
@@ -299,15 +265,16 @@ void read_input(
            NULL); // Skip comments and empty lines until the section begins
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
   sscanf(new_line, "%d",
-         num_projections); // NUMBER OF PROJECTIONS (beam must be perpendicular
-                           // to Z axis, set to 1 for a single projection)
-  if (0 == (*num_projections))
-    *num_projections =
+         &params.num_projections); // NUMBER OF PROJECTIONS (beam must be
+                                   // perpendicular to Z axis, set to 1 for a
+                                   // single projection)
+  if (0 == (params.num_projections))
+    params.num_projections =
         1; // Zero projections has the same effect as 1 projection (ie, no CT
            // scan rotation). Negative values are allowed and then the source
            // rotates in opposite direction (negative angles).
-  if ((fabs(*num_projections) > 1) &&
-      (fabs(source_data[0].direction.z) > 0.00001f)) {
+  if ((fabs(params.num_projections) > 1) &&
+      (fabs(params.source_data[0].direction.z) > 0.00001f)) {
     printf(
         "\n\n   !!read_input ERROR!! Sorry, but currently we can only simulate "
         "CT scans when the source direction is perpendicular to the Z axis "
@@ -315,7 +282,7 @@ void read_input(
                              // the XY plane.\n");
     exit(-2);
   }
-  if (fabs(*num_projections) > MAX_NUM_PROJECTIONS) {
+  if (fabs(params.num_projections) > MAX_NUM_PROJECTIONS) {
     printf("\n\n   !!read_input ERROR!! The input number of projections is too "
            "large. Increase parameter MAX_NUM_PROJECTIONS=%d in the header "
            "file and recompile.\n",
@@ -327,37 +294,37 @@ void read_input(
     exit(-2);
   }
 
-  if (*num_projections != 1) {
+  if (params.num_projections != 1) {
     // -- Skip rest of the section if simulating a single projection:
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
     sscanf(new_line, "%lf",
-           D_angle); // ANGLE BETWEEN PROJECTIONS [degrees] (360/num_projections
-                     // for full CT)
-                     //     printf("       [Input] %s",new_line);
-    *D_angle = (*D_angle) * DEG2RAD; // store the angle in radians
+           &params.D_angle); // ANGLE BETWEEN PROJECTIONS [degrees]
+                             // (360/num_projections for full CT)
+                             //     printf("       [Input] %s",new_line);
+    params.D_angle = (params.D_angle) * DEG2RAD; // store the angle in radians
 
     // Calculate initial source angle:
-    *initial_angle = acos((double)(source_data[0].direction.x));
-    if (source_data[0].direction.y < 0)
-      *initial_angle =
-          -(*initial_angle); // Correct for the fact that positive and negative
-                             // angles have the same ACOS
-    if (*initial_angle < 0.0)
-      *initial_angle =
-          (*initial_angle) + 2.0 * PI; // Make sure the angle is not negative,
+    params.initial_angle = acos((double)(params.source_data[0].direction.x));
+    if (params.source_data[0].direction.y < 0)
+      params.initial_angle =
+          -(params.initial_angle); // Correct for the fact that positive and
+                                   // negative angles have the same ACOS
+    if (params.initial_angle < 0.0)
+      params.initial_angle = (params.initial_angle) +
+                             2.0 * PI; // Make sure the angle is not negative,
                                        // between [0,360) degrees.
-    *initial_angle =
-        (*initial_angle) - PI; // Correct the fact that the source is opposite
+    params.initial_angle = (params.initial_angle) -
+                           PI; // Correct the fact that the source is opposite
                                // to the detector (180 degrees difference).
-    if (*initial_angle < 0.0)
-      *initial_angle =
-          (*initial_angle) + 2.0 * PI; // Make sure the initial angle is not
+    if (params.initial_angle < 0.0)
+      params.initial_angle = (params.initial_angle) +
+                             2.0 * PI; // Make sure the initial angle is not
                                        // negative, between [0,360) degrees.
 
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-    sscanf(new_line, "%lf %lf", angularROI_0,
-           angularROI_1); // ANGLES OF INTEREST (projections outside this
-                          // interval will be skipped)
+    sscanf(new_line, "%lf %lf", &params.angularROI_0,
+           &params.angularROI_1); // ANGLES OF INTEREST (projections outside
+                                  // this interval will be skipped)
 
     // if (*angularROI_0<-0.001 || *angularROI_1>360.001)
     // {
@@ -370,28 +337,30 @@ void read_input(
     //   exit(-2);
     // }
 
-    *angularROI_0 =
-        (*angularROI_0 - 0.00001) *
+    params.angularROI_0 =
+        (params.angularROI_0 - 0.00001) *
         DEG2RAD; // Store the angles of interest in radians, increasing a little
                  // the interval to avoid floating point precision problems
-    *angularROI_1 = (*angularROI_1 + 0.00001) * DEG2RAD;
+    params.angularROI_1 = (params.angularROI_1 + 0.00001) * DEG2RAD;
 
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-    sscanf(
-        new_line, "%lf",
-        SRotAxisD); // SOURCE-TO-ROTATION AXIS DISTANCE (rotation axis parallel
-                    // to Z, located between the source and the detector)
-    if (*SRotAxisD < 0.0 || *SRotAxisD > detector_data[0].sdd) {
+    sscanf(new_line, "%lf",
+           &params.SRotAxisD); // SOURCE-TO-ROTATION AXIS DISTANCE (rotation
+                               // axis parallel to Z, located between the source
+                               // and the detector)
+    if (params.SRotAxisD < 0.0 ||
+        params.SRotAxisD > params.detector_data[0].sdd) {
       printf("\n\n   !!read_input ERROR!! Invalid source-to-rotation axis "
              "distance! Input: %f (sdd=%f).\n\n\n",
-             *SRotAxisD, detector_data[0].sdd);
+             params.SRotAxisD, params.detector_data[0].sdd);
       exit(-2);
     }
 
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
     sscanf(new_line, "%lf",
-           vertical_translation_per_projection); // VERTICAL TRANSLATION BETWEEN
-                                                 // PROJECTIONS (HELICAL SCAN)
+           &params.vertical_translation_per_projection); // VERTICAL TRANSLATION
+                                                         // BETWEEN PROJECTIONS
+                                                         // (HELICAL SCAN)
   }
 
   // -- Init. [SECTION DOSE DEPOSITION v.2012-12-12] (MC-GPU v.1.3):
@@ -433,12 +402,12 @@ void read_input(
                                // each material, independently of the voxels.
   if (0 == strncmp("YE", new_line, 2) || 0 == strncmp("Ye", new_line, 2) ||
       0 == strncmp("ye", new_line, 2)) {
-    *flag_material_dose = 1;
+    params.flag_material_dose = 1;
     printf("       Material dose deposition tally ENABLED.\n");
   } else if (0 == strncmp("NO", new_line, 2) ||
              0 == strncmp("No", new_line, 2) ||
              0 == strncmp("no", new_line, 2)) {
-    *flag_material_dose = 0; // -- NO: disabling tally
+    params.flag_material_dose = 0; // -- NO: disabling tally
     printf("       Material dose deposition tally DISABLED.\n");
   } else {
     printf("\n\n   !!read_input ERROR!! Answer YES or NO in the first two line "
@@ -456,64 +425,68 @@ void read_input(
       0 == strncmp("ye", new_line, 2)) {
     // -- YES: using the tally
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-    trim_name(new_line, file_dose_output); // OUTPUT DOSE FILE NAME (no spaces)
+    trim_name(new_line,
+              params.file_dose_output); // OUTPUT DOSE FILE NAME (no spaces)
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-    sscanf(new_line, "%hd %hd", dose_ROI_x_min,
-           dose_ROI_x_max); // # VOXELS TO TALLY DOSE: X-index min max (first
-                            // voxel has index 1)
+    sscanf(new_line, "%hd %hd", &params.dose_ROI_x_min,
+           &params.dose_ROI_x_max); // # VOXELS TO TALLY DOSE: X-index min max
+                                    // (first voxel has index 1)
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-    sscanf(new_line, "%hd %hd", dose_ROI_y_min,
-           dose_ROI_y_max); // # VOXELS TO TALLY DOSE: Y-index min max
+    sscanf(new_line, "%hd %hd", &params.dose_ROI_y_min,
+           &params.dose_ROI_y_max); // # VOXELS TO TALLY DOSE: Y-index min max
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-    sscanf(new_line, "%hd %hd", dose_ROI_z_min,
-           dose_ROI_z_max); // # VOXELS TO TALLY DOSE: Z-index min max
+    sscanf(new_line, "%hd %hd", &params.dose_ROI_z_min,
+           &params.dose_ROI_z_max); // # VOXELS TO TALLY DOSE: Z-index min max
 
-    *dose_ROI_x_min -= 1;
-    *dose_ROI_x_max -= 1; // -Re-scale input coordinates to have index=0 for the
-                          // first voxel instead of 1.
-    *dose_ROI_y_min -= 1;
-    *dose_ROI_y_max -= 1;
-    *dose_ROI_z_min -= 1;
-    *dose_ROI_z_max -= 1;
+    params.dose_ROI_x_min -= 1;
+    params.dose_ROI_x_max -= 1; // -Re-scale input coordinates to have index=0
+                                // for the first voxel instead of 1.
+    params.dose_ROI_y_min -= 1;
+    params.dose_ROI_y_max -= 1;
+    params.dose_ROI_z_min -= 1;
+    params.dose_ROI_z_max -= 1;
 
     printf("       3D voxel dose deposition tally ENABLED.\n");
-    if (((*dose_ROI_x_min) > (*dose_ROI_x_max)) ||
-        ((*dose_ROI_y_min) > (*dose_ROI_y_max)) ||
-        ((*dose_ROI_z_min) > (*dose_ROI_z_max)) || (*dose_ROI_x_min) < 0 ||
-        (*dose_ROI_y_min) < 0 || (*dose_ROI_z_min) < 0) {
+    if (((params.dose_ROI_x_min) > (params.dose_ROI_x_max)) ||
+        ((params.dose_ROI_y_min) > (params.dose_ROI_y_max)) ||
+        ((params.dose_ROI_z_min) > (params.dose_ROI_z_max)) ||
+        (params.dose_ROI_x_min) < 0 || (params.dose_ROI_y_min) < 0 ||
+        (params.dose_ROI_z_min) < 0) {
       printf("\n\n   !!read_input ERROR!! The input region-of-interst in "
              "\'SECTION DOSE DEPOSITION\' is not valid: the minimum voxel "
              "index may not be zero or larger than the maximum index.\n");
       printf("                          Input data = X[%d,%d], Y[%d,%d], "
              "Z[%d,%d]\n\n",
-             *dose_ROI_x_min + 1, *dose_ROI_x_max + 1, *dose_ROI_y_min + 1,
-             *dose_ROI_y_max + 1, *dose_ROI_z_min + 1,
-             *dose_ROI_z_max +
+             params.dose_ROI_x_min + 1, params.dose_ROI_x_max + 1,
+             params.dose_ROI_y_min + 1, params.dose_ROI_y_max + 1,
+             params.dose_ROI_z_min + 1,
+             params.dose_ROI_z_max +
                  1); // Show ROI with index=1 for the first voxel instead of 0.
       exit(-2);
     }
-    if (((*dose_ROI_x_min) == (*dose_ROI_x_max)) &&
-        ((*dose_ROI_y_min) == (*dose_ROI_y_max)) &&
-        ((*dose_ROI_z_min) == (*dose_ROI_z_max))) {
+    if (((params.dose_ROI_x_min) == (params.dose_ROI_x_max)) &&
+        ((params.dose_ROI_y_min) == (params.dose_ROI_y_max)) &&
+        ((params.dose_ROI_z_min) == (params.dose_ROI_z_max))) {
       printf("\n\n   !!read_input!! According to the input region-of-interest "
              "in \'SECTION DOSE DEPOSITION\', only the dose in the voxel "
              "(%d,%d,%d) will be tallied.\n\n",
-             *dose_ROI_x_min, *dose_ROI_y_min, *dose_ROI_z_min);
+             params.dose_ROI_x_min, params.dose_ROI_y_min,
+             params.dose_ROI_z_min);
     }
   } else if (0 == strncmp("NO", new_line, 2) ||
              0 == strncmp("No", new_line, 2) ||
              0 == strncmp("no", new_line, 2)) {
     // -- NO: disabling tally
     printf("       3D voxel dose deposition tally DISABLED.\n");
-    *dose_ROI_x_min = (short int)32500;
-    *dose_ROI_x_max =
+    params.dose_ROI_x_min = (short int)32500;
+    params.dose_ROI_x_max =
         (short int)-32500; // Set absurd values for the ROI to make sure we
                            // never get any dose tallied
-    *dose_ROI_y_min = (short int)32500;
-    *dose_ROI_y_max = (short int)-32500; // (the maximum values for short int
-                                         // variables are +-32768)
-    *dose_ROI_z_min = (short int)32500;
-    *dose_ROI_z_max = (short int)-32500;
+    params.dose_ROI_y_min = (short int)32500;
+    params.dose_ROI_y_max = (short int)-32500; // (the maximum values for short
+                                               // int variables are +-32768)
+    params.dose_ROI_z_min = (short int)32500;
+    params.dose_ROI_z_max = (short int)-32500;
   } else {
     printf("\n\n   !!read_input ERROR!! Answer YES or NO in the first two line "
            "of \'SECTION DOSE DEPOSITION\' to enable or disable the material "
@@ -536,8 +509,9 @@ void read_input(
   } while (strstr(new_line, "SECTION VOXELIZED GEOMETRY FILE v.2009-11-30") ==
            NULL); // Skip comments and empty lines until the section begins
   new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
-  trim_name(new_line,
-            file_name_voxels); // VOXEL GEOMETRY FILE (penEasy 2008 format)
+  trim_name(
+      new_line,
+      params.file_name_voxels); // VOXEL GEOMETRY FILE (penEasy 2008 format)
 
   do {
     new_line_ptr = fgets(new_line, 250, file_ptr);
@@ -553,10 +527,11 @@ void read_input(
   for (i = 0; i < MAX_MATERIALS; i++) {
     new_line_ptr = fgets_trimmed(new_line, 250, file_ptr);
     if (new_line_ptr == NULL)
-      file_name_materials[i][0] = '\n'; // The input file is allowed to finish
-                                        // without defining all the materials
+      params.file_name_materials[i][0] =
+          '\n'; // The input file is allowed to finish
+                // without defining all the materials
     else
-      trim_name(new_line, file_name_materials[i]);
+      trim_name(new_line, params.file_name_materials[i]);
   }
   // [Finish reading input file]
 
@@ -567,30 +542,29 @@ void read_input(
   double rotX, rotZ, cos_rX, cos_rZ, sin_rX, sin_rZ;
   // rotX = 1.5*PI - acos(source_data[0].direction.z);  // Rotate to +Y =
   // (0,+1,0) --> rotX_0 = 3/2*PI == -PI/2
-  rotX = acos(source_data[0].direction.z) -
+  rotX = acos(params.source_data[0].direction.z) -
          0.5 * PI; // Rotate to +Y = (0,+1,0) --> rotX_0 =  -PI/2
                    // rotX = 0.5*PI - acos(source_data[0].direction.z);  //
                    // Rotate to +Y = (0,+1,0) --> rotX_0 =  PI/2
-  if ((source_data[0].direction.x * source_data[0].direction.x +
-       source_data[0].direction.y * source_data[0].direction.y) >
+  if ((params.source_data[0].direction.x * params.source_data[0].direction.x +
+       params.source_data[0].direction.y * params.source_data[0].direction.y) >
       1.0e-8) // == u^2+v^2 > 0
   {
     // rotZ = 0.5*PI -
     // acos(source_data[0].direction.x/sqrt(source_data[0].direction.x*source_data[0].direction.x
     // + source_data[0].direction.y*source_data[0].direction.y));
-    if (source_data[0].direction.y >= 0.0f)
-      rotZ =
-          0.5 * PI -
-          acos(source_data[0].direction.x /
-               sqrt(source_data[0].direction.x * source_data[0].direction.x +
-                    source_data[0].direction.y * source_data[0].direction.y));
+    if (params.source_data[0].direction.y >= 0.0f)
+      rotZ = 0.5 * PI - acos(params.source_data[0].direction.x /
+                             sqrt(params.source_data[0].direction.x *
+                                      params.source_data[0].direction.x +
+                                  params.source_data[0].direction.y *
+                                      params.source_data[0].direction.y));
     else
-      rotZ =
-          0.5 * PI -
-          (-acos(
-              source_data[0].direction.x /
-              sqrt(source_data[0].direction.x * source_data[0].direction.x +
-                   source_data[0].direction.y * source_data[0].direction.y)));
+      rotZ = 0.5 * PI - (-acos(params.source_data[0].direction.x /
+                               sqrt(params.source_data[0].direction.x *
+                                        params.source_data[0].direction.x +
+                                    params.source_data[0].direction.y *
+                                        params.source_data[0].direction.y)));
   } else
     rotZ = 0.0; // Vector pointing to +Z, do not rotate around Z then.
 
@@ -602,23 +576,24 @@ void read_input(
   sin_rZ = sin(rotZ);
 
   // Rotation matrix RxRz:
-  detector_data[0].rot_inv[0] = cos_rZ;
-  detector_data[0].rot_inv[1] = -sin_rZ;
-  detector_data[0].rot_inv[2] = 0.0f;
-  detector_data[0].rot_inv[3] = cos_rX * sin_rZ;
-  detector_data[0].rot_inv[4] = cos_rX * cos_rZ;
-  detector_data[0].rot_inv[5] = -sin_rX;
-  detector_data[0].rot_inv[6] = sin_rX * sin_rZ;
-  detector_data[0].rot_inv[7] = sin_rX * cos_rZ;
-  detector_data[0].rot_inv[8] = cos_rX;
+  params.detector_data[0].rot_inv[0] = cos_rZ;
+  params.detector_data[0].rot_inv[1] = -sin_rZ;
+  params.detector_data[0].rot_inv[2] = 0.0f;
+  params.detector_data[0].rot_inv[3] = cos_rX * sin_rZ;
+  params.detector_data[0].rot_inv[4] = cos_rX * cos_rZ;
+  params.detector_data[0].rot_inv[5] = -sin_rX;
+  params.detector_data[0].rot_inv[6] = sin_rX * sin_rZ;
+  params.detector_data[0].rot_inv[7] = sin_rX * cos_rZ;
+  params.detector_data[0].rot_inv[8] = cos_rX;
 
-  if ((source_data[0].direction.y > 0.99999f) && (*num_projections == 1)) {
+  if ((params.source_data[0].direction.y > 0.99999f) &&
+      (params.num_projections == 1)) {
     // Simulating a single projection and initial beam pointing to +Y: no
     // rotation needed!!
-    detector_data[0].rotation_flag = 0;
-    detector_data[0].corner_min_rotated_to_Y.x = detector_center.x;
-    detector_data[0].corner_min_rotated_to_Y.y = detector_center.y;
-    detector_data[0].corner_min_rotated_to_Y.z = detector_center.z;
+    params.detector_data[0].rotation_flag = 0;
+    params.detector_data[0].corner_min_rotated_to_Y.x = detector_center.x;
+    params.detector_data[0].corner_min_rotated_to_Y.y = detector_center.y;
+    params.detector_data[0].corner_min_rotated_to_Y.z = detector_center.z;
 
     printf("       Source pointing to (0,1,0): detector not rotated, initial "
            "location in voxels found faster.\n"); // maximizing code efficiency
@@ -626,20 +601,20 @@ void read_input(
                                                   // faster than for other
                                                   // angles (but not much).");
   } else { // Rotation needed to set the detector perpendicular to +Y:
-    detector_data[0].rotation_flag = 1;
+    params.detector_data[0].rotation_flag = 1;
     // -- Rotate the detector center to +Y:
-    detector_data[0].corner_min_rotated_to_Y.x =
-        detector_center.x * detector_data->rot_inv[0] +
-        detector_center.y * detector_data[0].rot_inv[1] +
-        detector_center.z * detector_data[0].rot_inv[2];
-    detector_data[0].corner_min_rotated_to_Y.y =
-        detector_center.x * detector_data[0].rot_inv[3] +
-        detector_center.y * detector_data[0].rot_inv[4] +
-        detector_center.z * detector_data[0].rot_inv[5];
-    detector_data[0].corner_min_rotated_to_Y.z =
-        detector_center.x * detector_data[0].rot_inv[6] +
-        detector_center.y * detector_data[0].rot_inv[7] +
-        detector_center.z * detector_data[0].rot_inv[8];
+    params.detector_data[0].corner_min_rotated_to_Y.x =
+        detector_center.x * params.detector_data[0].rot_inv[0] +
+        detector_center.y * params.detector_data[0].rot_inv[1] +
+        detector_center.z * params.detector_data[0].rot_inv[2];
+    params.detector_data[0].corner_min_rotated_to_Y.y =
+        detector_center.x * params.detector_data[0].rot_inv[3] +
+        detector_center.y * params.detector_data[0].rot_inv[4] +
+        detector_center.z * params.detector_data[0].rot_inv[5];
+    params.detector_data[0].corner_min_rotated_to_Y.z =
+        detector_center.x * params.detector_data[0].rot_inv[6] +
+        detector_center.y * params.detector_data[0].rot_inv[7] +
+        detector_center.z * params.detector_data[0].rot_inv[8];
 
     printf("       Rotations from the input direction to +Y [deg]: rotZ = %f , "
            "rotX = %f\n",
@@ -647,34 +622,38 @@ void read_input(
   }
   // -- Set the lower corner (minimum) coordinates at the normalized
   // orientation: +Y. The detector has thickness 0.
-  detector_data[0].corner_min_rotated_to_Y.x =
-      detector_data[0].corner_min_rotated_to_Y.x -
-      0.5 * detector_data[0].width_X;
-  //  detector_data[0].corner_min_rotated_to_Y.y =
-  //  detector_data[0].corner_min_rotated_to_Y.y;
-  detector_data[0].corner_min_rotated_to_Y.z =
-      detector_data[0].corner_min_rotated_to_Y.z -
-      0.5 * detector_data[0].height_Z;
+  params.detector_data[0].corner_min_rotated_to_Y.x =
+      params.detector_data[0].corner_min_rotated_to_Y.x -
+      0.5 * params.detector_data[0].width_X;
+  //  params.detector_data[0].corner_min_rotated_to_Y.y =
+  //  params.detector_data[0].corner_min_rotated_to_Y.y;
+  params.detector_data[0].corner_min_rotated_to_Y.z =
+      params.detector_data[0].corner_min_rotated_to_Y.z -
+      0.5 * params.detector_data[0].height_Z;
 
-  detector_data[0].center.x = source_data[0].position.x +
-                              source_data[0].direction.x * detector_data[0].sdd;
-  detector_data[0].center.y = source_data[0].position.y +
-                              source_data[0].direction.y * detector_data[0].sdd;
-  detector_data[0].center.z = source_data[0].position.z +
-                              source_data[0].direction.z * detector_data[0].sdd;
+  params.detector_data[0].center.x =
+      params.source_data[0].position.x +
+      params.source_data[0].direction.x * params.detector_data[0].sdd;
+  params.detector_data[0].center.y =
+      params.source_data[0].position.y +
+      params.source_data[0].direction.y * params.detector_data[0].sdd;
+  params.detector_data[0].center.z =
+      params.source_data[0].position.z +
+      params.source_data[0].direction.z * params.detector_data[0].sdd;
 
   /////////////////////////////////////////////////////////////////////////////
 
   // *** Init the fan beam source model:
 
-  if (1 == detector_data[0].rotation_flag) {
+  if (1 == params.detector_data[0].rotation_flag) {
     // Initial beam NOT pointing to +Y: rotation is needed to move the sampled
     // vector from (0,1,0) to the given direction!!
     rotX = 0.5 * PI -
-           acos(source_data[0]
+           acos(params.source_data[0]
                     .direction.z); // ! Rotation about X: acos(wsrc)==theta,
                                    // theta=90 for alpha=0, ie, +Y.
-    rotZ = atan2(source_data[0].direction.y, source_data[0].direction.x) -
+    rotZ = atan2(params.source_data[0].direction.y,
+                 params.source_data[0].direction.x) -
            0.5 * PI; // ! Rotation about Z:  initial phi = 90 (+Y).  [ATAN2(v,u)
                      // = TAN(v/u), with the angle in the correct quadrant.
     cos_rX = cos(rotX);
@@ -683,15 +662,15 @@ void read_input(
     sin_rZ = sin(rotZ);
     // --Rotation around X (alpha) and then around Z (phi): Rz*Rx (oposite of
     // detector rotation)
-    source_data[0].rot_fan[0] = cos_rZ;
-    source_data[0].rot_fan[1] = -cos_rX * sin_rZ;
-    source_data[0].rot_fan[2] = sin_rX * sin_rZ;
-    source_data[0].rot_fan[3] = sin_rZ;
-    source_data[0].rot_fan[4] = cos_rX * cos_rZ;
-    source_data[0].rot_fan[5] = -sin_rX * cos_rZ;
-    source_data[0].rot_fan[6] = 0.0f;
-    source_data[0].rot_fan[7] = sin_rX;
-    source_data[0].rot_fan[8] = cos_rX;
+    params.source_data[0].rot_fan[0] = cos_rZ;
+    params.source_data[0].rot_fan[1] = -cos_rX * sin_rZ;
+    params.source_data[0].rot_fan[2] = sin_rX * sin_rZ;
+    params.source_data[0].rot_fan[3] = sin_rZ;
+    params.source_data[0].rot_fan[4] = cos_rX * cos_rZ;
+    params.source_data[0].rot_fan[5] = -sin_rX * cos_rZ;
+    params.source_data[0].rot_fan[6] = 0.0f;
+    params.source_data[0].rot_fan[7] = sin_rX;
+    params.source_data[0].rot_fan[8] = cos_rX;
 
     printf("       Rotations from +Y to the input direction for the fan beam "
            "source model [deg]: rotZ = %f , rotX = %f\n",
@@ -702,48 +681,49 @@ void read_input(
 
   // *** Allocate array for the 4 detected images (non-scattered, Compton,
   // Rayleigh, multiple-scatter):
-  int pixels_per_image =
-      detector_data[0].num_pixels.x * detector_data[0].num_pixels.y;
-  *image_bytes = 4 * pixels_per_image * sizeof(unsigned long long int);
-  (*image_ptr) = (unsigned long long int *)malloc(*image_bytes);
-  if (*image_ptr == NULL) {
+  int pixels_per_image = params.detector_data[0].num_pixels.x *
+                         params.detector_data[0].num_pixels.y;
+  params.image_bytes = 4 * pixels_per_image * sizeof(unsigned long long int);
+  (params.image) = (unsigned long long int *)malloc(params.image_bytes);
+  if (params.image == NULL) {
     printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d pixels "
            "for the 4 scatter images (%f Mbytes)!!\n\n",
-           pixels_per_image, (*image_bytes) / (1024.f * 1024.f));
+           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
     exit(-2);
   } else {
     printf("       Array for 4 scatter images correctly allocated (%d pixels, "
            "%f Mbytes)\n",
-           pixels_per_image, (*image_bytes) / (1024.f * 1024.f));
+           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
   }
 
   // *** Allocate dose and dose^2 array if tally active:
-  int num_voxels_ROI = ((int)(*dose_ROI_x_max - *dose_ROI_x_min + 1)) *
-                       ((int)(*dose_ROI_y_max - *dose_ROI_y_min + 1)) *
-                       ((int)(*dose_ROI_z_max - *dose_ROI_z_min + 1));
-  if ((*dose_ROI_x_max) > -1) {
-    *voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
-    (*voxels_Edep_ptr) = (ulonglong2 *)malloc(*voxels_Edep_bytes);
-    if (*voxels_Edep_ptr == NULL) {
+  int num_voxels_ROI =
+      ((int)(params.dose_ROI_x_max - params.dose_ROI_x_min + 1)) *
+      ((int)(params.dose_ROI_y_max - params.dose_ROI_y_min + 1)) *
+      ((int)(params.dose_ROI_z_max - params.dose_ROI_z_min + 1));
+  if ((params.dose_ROI_x_max) > -1) {
+    params.voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
+    (params.voxels_Edep) = (ulonglong2 *)malloc(params.voxels_Edep_bytes);
+    if (params.voxels_Edep == NULL) {
       printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d voxels "
              "for the deposited dose (and uncertainty) array (%f Mbytes)!!\n\n",
-             num_voxels_ROI, (*voxels_Edep_bytes) / (1024.f * 1024.f));
+             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
       exit(-2);
     } else {
       printf("       Array for the deposited dose ROI (and uncertainty) "
              "correctly allocated (%d voxels, %f Mbytes)\n",
-             num_voxels_ROI, (*voxels_Edep_bytes) / (1024.f * 1024.f));
+             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
     }
   } else {
-    (*voxels_Edep_bytes) = 0;
+    (params.voxels_Edep) = 0;
   }
 
   // *** Initialize the voxel dose to 0 in the CPU. Not necessary for the CUDA
   // code if dose matrix init. in the GPU global memory using a GPU kernel, but
   // needed if using cudaMemcpy.
-  if ((*dose_ROI_x_max) > -1) {
-    memset(*voxels_Edep_ptr, 0,
-           (*voxels_Edep_bytes)); // Init memory space to 0.
+  if ((params.dose_ROI_x_max) > -1) {
+    memset(params.voxels_Edep, 0,
+           params.voxels_Edep_bytes); // Init memory space to 0.
   }
 
   return;
@@ -1679,8 +1659,10 @@ int report_image(char *file_name_output, int r_output_proj_type,
     }
     for (i = 0; i < pixels_per_image; i++) {
       energy_float =
-          (float)(NORM * (double)(image[i + 3 * pixels_per_image])); // Multiple-scatter
-                                                                     // image
+          (float)(NORM *
+                  (double)(image[i +
+                                 3 * pixels_per_image])); // Multiple-scatter
+                                                          // image
       multiscatter_integral += energy_float;
       tmp[i + 3 * pixels_per_image] = energy_float;
     }

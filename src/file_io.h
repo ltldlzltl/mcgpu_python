@@ -11,42 +11,11 @@
 #include "parameters.h"
 #include <zlib.h>
 
-void read_input(const char *f, ParamStruct &params);
-
 ////////////////////////////////////////////////////////////////////////////////
 //! Read the input file given in the command line and return the significant
-//! data. Example input file:
-//!
-//!    1000000          [Total number of histories to simulate]
-//!    geometry.vox     [Voxelized geometry file name]
-//!    material.mat     [Material data file name]
-//!
-//!       @param[in] argv   name of input file
-//!       @param[out] total_histories  Total number of particles to simulate
-//!       @param[out] seed_input   Input random number generator seed
-//!       @param[out] num_threads_per_block   Number of CUDA threads for each
-//!       GPU block
-//!       @param[out] detector_data
-//!       @param[out] image
-//!       @param[out] source_data
-//!       @param[out] file_name_voxels
-//!       @param[out] file_name_materials
-//!       @param[out] file_name_output
+//! data.
 ////////////////////////////////////////////////////////////////////////////////
-void read_input(
-    const char *f, unsigned long long *total_histories, int *seed_input,
-    int *gpu_id, int *num_threads_per_block, int *histories_per_thread,
-    detector_struct *detector_data, unsigned long long **image_ptr,
-    int *image_bytes, source_struct *source_data,
-    source_energy_struct *source_energy_data, char *file_name_voxels,
-    char file_name_materials[MAX_MATERIALS][250], char *file_name_output,
-    int &output_proj_type, char *file_name_espc, int *num_projections,
-    double *D_angle, double *angularROI_0, double *angularROI_1,
-    double *initial_angle, ulonglong2 **voxels_Edep_ptr, int *voxels_Edep_bytes,
-    char *file_dose_output, short *dose_ROI_x_min, short *dose_ROI_x_max,
-    short *dose_ROI_y_min, short *dose_ROI_y_max, short *dose_ROI_z_min,
-    short *dose_ROI_z_max, double *SRotAxisD,
-    double *vertical_translation_per_projection, int *flag_material_dose);
+void read_input(const char *f, ParamStruct &params);
 
 ////////////////////////////////////////////////////////////////////////////////
 //! Extract a file name from an input text line, trimming the initial blanks,

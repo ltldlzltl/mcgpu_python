@@ -11,13 +11,9 @@
 #include "gpu_functions.h"
 
 MCGPU::MCGPU()
-    : voxel_mat_dens(nullptr), voxel_mat_dens_bytes(0), image(nullptr),
-      mfp_table_bytes(-1), mfp_Woodcock_table_bytes(-1), mfp_table_a(nullptr),
-      mfp_table_b(nullptr), mfp_Woodcock_table(nullptr), voxels_Edep(nullptr),
-      voxels_Edep_bytes(0), D_angle(-1.0), angularROI_0(0.0), angularROI_1(0.0),
-      initial_angle(0.0), SRotAxisD(-1.0),
-      vertical_translation_per_projection(0.0), output_proj_type(0),
-      mean_energy_spectrum(0.0) {
+    : voxel_mat_dens(nullptr), voxel_mat_dens_bytes(0), mfp_table_bytes(-1),
+      mfp_Woodcock_table_bytes(-1), mfp_table_a(nullptr), mfp_table_b(nullptr),
+      mfp_Woodcock_table(nullptr), params(), mean_energy_spectrum(0.0) {
   // -- Declare the pointers to the device global memory, when using the GPU:
   voxel_mat_dens_device = NULL;
   mfp_Woodcock_table_device = NULL;
@@ -43,21 +39,11 @@ void MCGPU::initialize(const char *filename) {
   // cleanup params and pointers
   CHECK_AND_DELETE(voxel_mat_dens);
   voxel_mat_dens_bytes = 0;
-  CHECK_AND_DELETE(image);
   mfp_table_bytes = -1;
   mfp_Woodcock_table_bytes = -1;
   CHECK_AND_DELETE(mfp_table_a);
   CHECK_AND_DELETE(mfp_table_b);
   CHECK_AND_DELETE(mfp_Woodcock_table);
-  CHECK_AND_DELETE(voxels_Edep);
-  voxels_Edep_bytes = 0;
-  D_angle = -1.0;
-  angularROI_0 = 0.0;
-  angularROI_1 = 0.0;
-  initial_angle = 0.0;
-  SRotAxisD = -1.0;
-  vertical_translation_per_projection = 0.0;
-  output_proj_type = 0;
   mean_energy_spectrum = 0.0;
   // -- cleanup the pointers to the device global memory, when using the GPU:
   CHECK_AND_FREE(voxel_mat_dens_device);
@@ -80,30 +66,23 @@ void MCGPU::initialize(const char *filename) {
 
   // *** Read the input file given in the command line and return the
   // significant data:
-  read_input(
-      filename, &total_histories, &seed_input, &gpu_id, &num_threads_per_block,
-      &histories_per_thread, detector_data, &image, &image_bytes, source_data,
-      &source_energy_data, file_name_voxels, file_name_materials,
-      file_name_output, output_proj_type, file_name_espc, &num_projections,
-      &D_angle, &angularROI_0, &angularROI_1, &initial_angle, &voxels_Edep,
-      &voxels_Edep_bytes, file_dose_output, &dose_ROI_x_min, &dose_ROI_x_max,
-      &dose_ROI_y_min, &dose_ROI_y_max, &dose_ROI_z_min, &dose_ROI_z_max,
-      &SRotAxisD, &vertical_translation_per_projection, &flag_material_dose);
+  read_input(filename, params);
 
   // *** Read the energy spectrum and initialize its sampling with the Walker
   // aliasing method:
   mean_energy_spectrum = 0.0f;
-  init_energy_spectrum(file_name_espc, &source_energy_data,
+  init_energy_spectrum(params.file_name_espc, &source_energy_data,
                        &mean_energy_spectrum);
 
   _print_read();
 
   // *** Set the detectors and sources for the CT trajectory (if needed, ie, for
   // more than one projection):
-  if (num_projections != 1) {
-    set_CT_trajectory(num_projections, D_angle, angularROI_0, angularROI_1,
-                      SRotAxisD, source_data, detector_data,
-                      vertical_translation_per_projection);
+  if (params.num_projections != 1) {
+    set_CT_trajectory(
+        params.num_projections, params.D_angle, params.angularROI_0,
+        params.angularROI_1, params.SRotAxisD, params.source_data,
+        params.detector_data, params.vertical_translation_per_projection);
   }
 
   fflush(stdout);
@@ -123,14 +102,14 @@ void MCGPU::run() {
 
   // *** Read the voxel data and allocate the density map matrix. Return the
   // maximum density:
-  load_voxels(file_name_voxels, density_max, &voxel_data, &voxel_mat_dens,
-              &voxel_mat_dens_bytes, &dose_ROI_x_max, &dose_ROI_y_max,
-              &dose_ROI_z_max);
+  load_voxels(params.file_name_voxels, density_max, &voxel_data,
+              &voxel_mat_dens, &voxel_mat_dens_bytes, &params.dose_ROI_x_max,
+              &params.dose_ROI_y_max, &params.dose_ROI_z_max);
   _print_allocated();
 
   // *** Read the material mean free paths and set the interaction table in a
   // "linear_interp" structure:
-  load_material(file_name_materials, density_max, density_nominal,
+  load_material(params.file_name_materials, density_max, density_nominal,
                 &mfp_table_data, &mfp_Woodcock_table, &mfp_Woodcock_table_bytes,
                 &mfp_table_a, &mfp_table_b, &mfp_table_bytes, &rayleigh_table,
                 &compton_table);
@@ -161,19 +140,21 @@ void MCGPU::run() {
   // allocate and copies the simulation data in the GPU global and constant
   // memories.
   init_CUDA_device(
-      &gpu_id, 0, 1, &voxel_data, source_data, &source_energy_data,
-      detector_data, &mfp_table_data, /*Variables GPU constant memory*/
+      &params.gpu_id, 0, 1, &voxel_data, params.source_data,
+      &source_energy_data, params.detector_data,
+      &mfp_table_data, /*Variables GPU constant memory*/
       voxel_mat_dens, &voxel_mat_dens_device,
       voxel_mat_dens_bytes, /*Variables GPU global memory*/
-      image, &image_device, image_bytes, mfp_Woodcock_table,
+      params.image, &image_device, params.image_bytes, mfp_Woodcock_table,
       &mfp_Woodcock_table_device, mfp_Woodcock_table_bytes, mfp_table_a,
       mfp_table_b, &mfp_table_a_device, &mfp_table_b_device, mfp_table_bytes,
       &rayleigh_table, &rayleigh_table_device, &compton_table,
       &compton_table_device, &detector_data_device, &source_data_device,
-      voxels_Edep, &voxels_Edep_device, voxels_Edep_bytes, &dose_ROI_x_min,
-      &dose_ROI_x_max, &dose_ROI_y_min, &dose_ROI_y_max, &dose_ROI_z_min,
-      &dose_ROI_z_max, materials_dose, &materials_dose_device,
-      flag_material_dose, num_projections);
+      params.voxels_Edep, &voxels_Edep_device, params.voxels_Edep_bytes,
+      &params.dose_ROI_x_min, &params.dose_ROI_x_max, &params.dose_ROI_y_min,
+      &params.dose_ROI_y_max, &params.dose_ROI_z_min, &params.dose_ROI_z_max,
+      materials_dose, &materials_dose_device, params.flag_material_dose,
+      params.num_projections);
 
   _print_mc_start(clock_start);
 
@@ -181,11 +162,11 @@ void MCGPU::run() {
   // that the user wants to simulate for the input number of seconds in each
   // GPU, not a fix number of histories:
   unsigned long long int total_histories_INPUT =
-      total_histories; // Save the original input values to be re-used for
-                       // multiple projections
-  int seed_input_INPUT = seed_input, doing_speed_test = -1;
+      params.total_histories; // Save the original input values to be re-used
+                              // for multiple projections
+  int seed_input_INPUT = params.seed_input, doing_speed_test = -1;
   int simulating_by_time = 0; // 0==false
-  if (total_histories < (unsigned long long int)(95000))
+  if (params.total_histories < (unsigned long long int)(95000))
     simulating_by_time = 1; // 1=true
 
   int num_blocks_speed_test = 0;
@@ -197,11 +178,11 @@ void MCGPU::run() {
   // *** CT simulation: find the current projection angle and start Monte Carlo
   // simulation:
 
-  for (int num_p = 0; num_p < num_projections; num_p++) {
+  for (int num_p = 0; num_p < params.num_projections; num_p++) {
     // -- Check if this projection is inside the input angular region of
     // interest (the angle can be negative, or larger than 360 in helical
     // scans):
-    current_angle = initial_angle + num_p * D_angle;
+    current_angle = params.initial_angle + num_p * params.D_angle;
 
     if (!_check_angle(current_angle, num_p))
       continue;
@@ -221,9 +202,9 @@ void MCGPU::run() {
       // -- Simulating successive projections after the first one with a fix
       // number of particles, with multiple MPI threads: re-use the speed test
       // results from the first projection image:
-      total_histories =
+      params.total_histories =
           (unsigned long long int)(0.5 +
-                                   ((double)total_histories_INPUT) *
+                                   ((double)params.total_histories) *
                                        (((double)node_speed) / total_speed));
       doing_speed_test = 0; // No speed test for this projection.
     } else if (simulating_by_time == 1) {
@@ -244,10 +225,11 @@ void MCGPU::run() {
                              // num_blocks_speed_test and histories_speed_test.
       {
         num_blocks_speed_test = guestimate_GPU_performance(
-            gpu_id); // Guestimating a good number of blocks to estimate the
-                     // speed of different generations of GPUs. Slower GPUs will
-                     // simulate less particles and hopefully the fastest GPUs
-                     // will not have to wait much.
+            params
+                .gpu_id); // Guestimating a good number of blocks to estimate
+                          // the speed of different generations of GPUs. Slower
+                          // GPUs will simulate less particles and hopefully the
+                          // fastest GPUs will not have to wait much.
 
         // !!DeBuG!! Error in code version 1.2 has been corrected here. Old
         // code:   histories_speed_test = (unsigned long long
@@ -255,16 +237,17 @@ void MCGPU::run() {
         // int)(histories_per_thread);
       }
 
-      histories_speed_test = (unsigned long long int)(num_blocks_speed_test *
-                                                      num_threads_per_block) *
-                             (unsigned long long int)(histories_per_thread);
+      histories_speed_test =
+          (unsigned long long int)(num_blocks_speed_test *
+                                   params.num_threads_per_block) *
+          (unsigned long long int)(params.histories_per_thread);
 
       // Re-load the input total number of histories and the random seed:
-      total_histories = total_histories_INPUT;
-      seed_input = seed_input_INPUT;
+      params.total_histories = total_histories_INPUT;
+      params.seed_input = seed_input_INPUT;
 
       dim3 blocks_speed_test(num_blocks_speed_test, 1);
-      dim3 threads_speed_test(num_threads_per_block, 1);
+      dim3 threads_speed_test(params.num_threads_per_block, 1);
 
       // -- Init the current random number generator seed to avoid overlapping
       // sequences with other MPI threads:
@@ -273,20 +256,21 @@ void MCGPU::run() {
         // skip.
         update_seed_PRNG(
             (num_p), (unsigned long long int)(123456789012),
-            &seed_input); // Set the random number seed far from any other MPI
-                          // thread (myID) and away from the seeds used in the
-                          // previous projections (num_p*numprocs).
+            &params
+                 .seed_input); // Set the random number seed far from any other
+                               // MPI thread (myID) and away from the seeds used
+                               // in the previous projections (num_p*numprocs).
       else
         // Simulating by histories
-        update_seed_PRNG(
-            (num_p), total_histories,
-            &seed_input); //  Using different random seeds for each projection
+        update_seed_PRNG((num_p), params.total_histories,
+                         &params.seed_input); //  Using different random seeds
+                                              //  for each projection
 
       printf(
           "        ==> CUDA: Estimating the GPU speed executing %d blocks of "
           "%d threads, %d histories per thread: %lld histories in total.\n",
-          num_blocks_speed_test, num_threads_per_block, histories_per_thread,
-          histories_speed_test);
+          num_blocks_speed_test, params.num_threads_per_block,
+          params.histories_per_thread, histories_speed_test);
       fflush(stdout);
 
       clock_kernel = clock();
@@ -301,17 +285,17 @@ void MCGPU::run() {
 
       // -- Init random number generator seed to avoid repeating the random
       // numbers used in the speed test:
-      update_seed_PRNG(1, histories_speed_test, &seed_input);
+      update_seed_PRNG(1, histories_speed_test, &params.seed_input);
 
       if (simulating_by_time == 1) {
         // -- Set number of histories for each GPU when simulating by time:
-        if (total_histories > speed_test_time)
-          total_histories =
-              (total_histories - speed_test_time) *
+        if (params.total_histories > speed_test_time)
+          params.total_histories =
+              (params.total_histories - speed_test_time) *
               node_speed; // Calculate the total number of remaining histories
                           // by "GPU speed" * "remaining time"
         else
-          total_histories =
+          params.total_histories =
               1; // Enough particles simulated already, simulate just one more
                  // history (block) and report (kernel call would fail if
                  // total_histories < or == 0).
@@ -319,15 +303,15 @@ void MCGPU::run() {
         total_speed = node_speed;
         // - Divide the remaining histories among the MPI threads (GPUs)
         // according to their fraction of the total speed (rounding up).
-        if (total_histories_speed_test < total_histories)
-          total_histories =
+        if (total_histories_speed_test < params.total_histories)
+          params.total_histories =
               (unsigned long long int)(0.5 +
-                                       ((double)(total_histories -
+                                       ((double)(params.total_histories -
                                                  total_histories_speed_test)) *
                                            ((double)(node_speed /
                                                      total_speed)));
         else
-          total_histories =
+          params.total_histories =
               1; // Enough particles simulated already, simulate just one more
                  // history (block) and report (kernel call would fail if
                  // total_histories < or == 0).
@@ -345,7 +329,7 @@ void MCGPU::run() {
     // sizes each dimension of grid: 65535x65535x1)
 
     dim3 blocks(total_threads_blocks, 1);
-    dim3 threads(num_threads_per_block, 1);
+    dim3 threads(params.num_threads_per_block, 1);
 
     clock_kernel = clock();
 
@@ -353,7 +337,7 @@ void MCGPU::run() {
     _track_particles(blocks, threads, num_p);
 
     if (1 == doing_speed_test)
-      total_histories +=
+      params.total_histories +=
           histories_speed_test; // Speed test was done: compute the total number
                                 // of histories including the particles
                                 // simulated in the speed test
@@ -362,20 +346,21 @@ void MCGPU::run() {
     // random numbers generated in the current projection by this and the other
     //    "numprocs" MPI threads. Each projection will use independent seeds!
     //    (this code runs in parallel with the asynchronous GPU kernel):
-    update_seed_PRNG(1, total_histories,
-                     &seed_input); // Do not repeat seed for each projection.
-                                   // Note that this function only updates 1
-                                   // seed, the other is not computed.
+    update_seed_PRNG(
+        1, params.total_histories,
+        &params.seed_input); // Do not repeat seed for each projection.
+                             // Note that this function only updates 1
+                             // seed, the other is not computed.
 
     float real_GPU_speed =
-        float(total_histories) /
+        float(params.total_histories) /
         (float(clock() - clock_kernel) /
          CLOCKS_PER_SEC); // GPU speed for all the image simulation, not just
                           // the speed test.
 
     // -- Copy the simulated image from the GPU memory to the CPU:
     checkCudaErrors(
-        cudaMemcpy(image, image_device, image_bytes,
+        cudaMemcpy(params.image, image_device, params.image_bytes,
                    cudaMemcpyDeviceToHost)); // Copy final results to host
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -393,24 +378,26 @@ void MCGPU::run() {
     // host memory space:
     // *** Report the final results:
     char file_name_output_num_p[253];
-    if (1 == num_projections)
-      strcpy(file_name_output_num_p,
-             file_name_output); // Use the input name for single projection
+    if (1 == params.num_projections)
+      strcpy(
+          file_name_output_num_p,
+          params.file_name_output); // Use the input name for single projection
     else
-      sprintf(file_name_output_num_p, "%s_%04d", file_name_output,
+      sprintf(file_name_output_num_p, "%s_%04d", params.file_name_output,
               num_p); // Create the output file name with the input name +
                       // projection number (4 digits, padding with 0)
 
-    report_image(file_name_output_num_p, output_proj_type, detector_data,
-                 source_data, mean_energy_spectrum, image, time_elapsed_MC_loop,
-                 total_histories, num_p, num_projections, D_angle,
-                 initial_angle);
+    report_image(file_name_output_num_p, params.output_proj_type,
+                 params.detector_data, params.source_data, mean_energy_spectrum,
+                 params.image, time_elapsed_MC_loop, params.total_histories,
+                 num_p, params.num_projections, params.D_angle,
+                 params.initial_angle);
 
     // *** Clear the image after reporting, unless this is the last projection
     // to simulate:
-    if (num_p < (num_projections - 1)) {
-      int pixels_per_image =
-          detector_data[0].num_pixels.x * detector_data[0].num_pixels.y;
+    if (num_p < (params.num_projections - 1)) {
+      int pixels_per_image = params.detector_data[0].num_pixels.x *
+                             params.detector_data[0].num_pixels.y;
       init_image_array_GPU(image_device, pixels_per_image);
     }
 
@@ -419,20 +406,20 @@ void MCGPU::run() {
   ///////////////////////////////////////////////////////////////////////////////////////////////////
 
   // *** Simulation finished! Report dose and timings and clean up.
-  if (dose_ROI_x_max > -1) {
+  if (params.dose_ROI_x_max > -1) {
     clock_kernel = clock();
 
-    checkCudaErrors(
-        cudaMemcpy(voxels_Edep, voxels_Edep_device, voxels_Edep_bytes,
-                   cudaMemcpyDeviceToHost)); // Copy final dose results to host
-                                             // (for every MPI threads)
+    checkCudaErrors(cudaMemcpy(
+        params.voxels_Edep, voxels_Edep_device, params.voxels_Edep_bytes,
+        cudaMemcpyDeviceToHost)); // Copy final dose results to host
+                                  // (for every MPI threads)
 
     printf("       ==> CUDA: Time copying dose results from device to host: "
            "%.6f s\n",
            float(clock() - clock_kernel) / CLOCKS_PER_SEC);
   }
 
-  if (flag_material_dose == 1)
+  if (params.flag_material_dose == 1)
     checkCudaErrors(
         cudaMemcpy(materials_dose, materials_dose_device,
                    MAX_MATERIALS * sizeof(ulonglong2),
@@ -445,22 +432,24 @@ void MCGPU::run() {
   // synchronized):
   clock_start = clock();
 
-  if (dose_ROI_x_max > -1) {
+  if (params.dose_ROI_x_max > -1) {
     // -- Report the total dose for all the projections:
-    report_voxels_dose(file_dose_output, num_projections, &voxel_data,
-                       voxel_mat_dens, voxels_Edep, time_total_MC_simulation,
-                       total_histories, dose_ROI_x_min, dose_ROI_x_max,
-                       dose_ROI_y_min, dose_ROI_y_max, dose_ROI_z_min,
-                       dose_ROI_z_max, source_data);
+    report_voxels_dose(
+        params.file_dose_output, params.num_projections, &voxel_data,
+        voxel_mat_dens, params.voxels_Edep, time_total_MC_simulation,
+        params.total_histories, params.dose_ROI_x_min, params.dose_ROI_x_max,
+        params.dose_ROI_y_min, params.dose_ROI_y_max, params.dose_ROI_z_min,
+        params.dose_ROI_z_max, params.source_data);
   }
 
   // -- Report "tally_materials_dose" with data from all MPI threads, if tally
   // enabled:
-  if (flag_material_dose == 1) {
+  if (params.flag_material_dose == 1) {
     ulonglong2 *materials_dose_total =
         materials_dose; // Create a dummy pointer to the materials_dose data
     report_materials_dose(
-        num_projections, total_histories, density_nominal, materials_dose_total,
+        params.num_projections, params.total_histories, density_nominal,
+        materials_dose_total,
         mass_materials); // Report the material dose  !!tally_materials_dose!!
   }
 
@@ -476,8 +465,7 @@ void MCGPU::clear() {
   // *** Clean up RAM memory. If CUDA was used, the geometry and table data were
   // already cleaned for MPI threads other than root after copying data to the
   // GPU:
-  CHECK_AND_DELETE(voxels_Edep);
-  CHECK_AND_DELETE(image);
+  params.clear();
   CHECK_AND_DELETE(mfp_Woodcock_table);
   CHECK_AND_DELETE(mfp_table_a);
   CHECK_AND_DELETE(mfp_table_b);
@@ -815,7 +803,7 @@ void MCGPU::init_energy_spectrum(char *file_name_espc,
       prob_espc_bin, source_energy_data->espc_cutoff,
       source_energy_data->espc_alias,
       source_energy_data->num_bins_espc); //!!Walker!! Calling PENELOPE's
-                                          //!function to init the Walker method
+                                          //! function to init the Walker method
 }
 
 void MCGPU::update_seed_PRNG(int batch_number,
@@ -910,10 +898,10 @@ void MCGPU::IRND0(float *W, float *F, short int *K, int N) {
 }
 
 void MCGPU::_track_particles(dim3 block, dim3 thread, int num_p) {
-  track_particles(block, thread, histories_per_thread, num_p, seed_input,
-                  image_device, voxels_Edep_device, voxel_mat_dens_device,
-                  mfp_Woodcock_table_device, mfp_table_a_device,
-                  mfp_table_b_device, rayleigh_table_device,
+  track_particles(block, thread, params.histories_per_thread, num_p,
+                  params.seed_input, image_device, voxels_Edep_device,
+                  voxel_mat_dens_device, mfp_Woodcock_table_device,
+                  mfp_table_a_device, mfp_table_b_device, rayleigh_table_device,
                   compton_table_device, detector_data_device,
                   source_data_device, materials_dose_device);
   return;
@@ -958,73 +946,84 @@ void MCGPU::_print_init() {
 void MCGPU::_print_read() {
   // *** Output some of the data read to make sure everything was correctly
   // read:
-  if (total_histories < (unsigned long long int)(100000))
+  if (params.total_histories < (unsigned long long int)(100000))
     printf("                       simulation time = %lld s\n",
-           total_histories);
+           params.total_histories);
   else
-    printf("              x-ray tracks to simulate = %lld\n", total_histories);
-  printf("                   initial random seed = %d\n", seed_input);
+    printf("              x-ray tracks to simulate = %lld\n",
+           params.total_histories);
+  printf("                   initial random seed = %d\n", params.seed_input);
   printf("      azimuthal (phi), polar apertures = %.6f , %.6f degrees\n",
-         ((double)source_data[0].D_phi) * RAD2DEG,
-         2.0 * (90.0 - acos(((double)source_data[0].cos_theta_low)) * RAD2DEG));
+         ((double)params.source_data[0].D_phi) * RAD2DEG,
+         2.0 * (90.0 -
+                acos(((double)params.source_data[0].cos_theta_low)) * RAD2DEG));
   printf("                   focal spot position = (%f, %f, %f)\n",
-         source_data[0].position.x, source_data[0].position.y,
-         source_data[0].position.z);
+         params.source_data[0].position.x, params.source_data[0].position.y,
+         params.source_data[0].position.z);
   printf("                      source direction = (%f, %f, %f)\n",
-         source_data[0].direction.x, source_data[0].direction.y,
-         source_data[0].direction.z);
+         params.source_data[0].direction.x, params.source_data[0].direction.y,
+         params.source_data[0].direction.z);
   printf("                  initial angle from X = %lf\n",
-         initial_angle * RAD2DEG);
+         params.initial_angle * RAD2DEG);
   printf("              source-detector distance = %f cm\n",
-         detector_data[0].sdd);
+         params.detector_data[0].sdd);
   printf("                       detector center = (%f, %f, %f)\n",
-         (source_data[0].position.x +
-          source_data[0].direction.x *
-              detector_data[0].sdd), // Center of the detector straight ahead of
-                                     // the focal spot.
-         (source_data[0].position.y +
-          source_data[0].direction.y * detector_data[0].sdd),
-         (source_data[0].position.z +
-          source_data[0].direction.z * detector_data[0].sdd));
+         (params.source_data[0].position.x +
+          params.source_data[0].direction.x *
+              params.detector_data[0].sdd), // Center of the detector straight
+                                            // ahead of the focal spot.
+         (params.source_data[0].position.y +
+          params.source_data[0].direction.y * params.detector_data[0].sdd),
+         (params.source_data[0].position.z +
+          params.source_data[0].direction.z * params.detector_data[0].sdd));
   printf("           detector low corner (at +Y) = (%f, %f, %f)\n",
-         detector_data[0].corner_min_rotated_to_Y.x,
-         detector_data[0].corner_min_rotated_to_Y.y,
-         detector_data[0].corner_min_rotated_to_Y.z);
+         params.detector_data[0].corner_min_rotated_to_Y.x,
+         params.detector_data[0].corner_min_rotated_to_Y.y,
+         params.detector_data[0].corner_min_rotated_to_Y.z);
   printf("                number of pixels image = %dx%d = %d\n",
-         detector_data[0].num_pixels.x, detector_data[0].num_pixels.y,
-         detector_data[0].total_num_pixels);
+         params.detector_data[0].num_pixels.x,
+         params.detector_data[0].num_pixels.y,
+         params.detector_data[0].total_num_pixels);
   printf("                            pixel size = %.3fx%.3f cm\n",
-         1.0f / detector_data[0].inv_pixel_size_X,
-         1.0f / detector_data[0].inv_pixel_size_Z);
-  printf("                 number of projections = %d\n", num_projections);
-  if (num_projections != 1) {
-    printf("         source-rotation axis-distance = %lf cm\n", SRotAxisD);
-    printf("             angle between projections = %lf\n", D_angle * RAD2DEG);
+         1.0f / params.detector_data[0].inv_pixel_size_X,
+         1.0f / params.detector_data[0].inv_pixel_size_Z);
+  printf("                 number of projections = %d\n",
+         params.num_projections);
+  if (params.num_projections != 1) {
+    printf("         source-rotation axis-distance = %lf cm\n",
+           params.SRotAxisD);
+    printf("             angle between projections = %lf\n",
+           params.D_angle * RAD2DEG);
     printf("            angular region of interest = [%lf,%lf] degrees\n",
-           angularROI_0 * RAD2DEG, angularROI_1 * RAD2DEG);
+           params.angularROI_0 * RAD2DEG, params.angularROI_1 * RAD2DEG);
     printf("   vertical translation per projection = %lf cm\n",
-           vertical_translation_per_projection);
+           params.vertical_translation_per_projection);
   }
-  printf("                      Input voxel file = %s\n", file_name_voxels);
-  printf("                     Output image file = %s\n", file_name_output);
-  if (output_proj_type == 1)
+  printf("                      Input voxel file = %s\n",
+         params.file_name_voxels);
+  printf("                     Output image file = %s\n",
+         params.file_name_output);
+  if (params.output_proj_type == 1)
     printf("                     Output image type = Raw\n");
-  else if (output_proj_type == 2)
+  else if (params.output_proj_type == 2)
     printf("                     Output image type = Ascii\n");
-  else if (output_proj_type == 3)
+  else if (params.output_proj_type == 3)
     printf("                     Output image type = Raw and Ascii\n");
 
-  if (dose_ROI_x_max > -1) {
-    printf("                      Output dose file = %s\n", file_dose_output);
+  if (params.dose_ROI_x_max > -1) {
+    printf("                      Output dose file = %s\n",
+           params.file_dose_output);
     printf("         Input region of interest dose = X[%d,%d], Y[%d,%d], "
            "Z[%d,%d]\n",
-           dose_ROI_x_min + 1, dose_ROI_x_max + 1, dose_ROI_y_min + 1,
-           dose_ROI_y_max + 1, dose_ROI_z_min + 1,
-           dose_ROI_z_max +
+           params.dose_ROI_x_min + 1, params.dose_ROI_x_max + 1,
+           params.dose_ROI_y_min + 1, params.dose_ROI_y_max + 1,
+           params.dose_ROI_z_min + 1,
+           params.dose_ROI_z_max +
                1); // Show ROI with index=1 for the first voxel instead of 0.
   }
 
-  printf("\n                  Energy spectrum file = %s\n", file_name_espc);
+  printf("\n                  Energy spectrum file = %s\n",
+         params.file_name_espc);
   printf("            number of energy bins read = %d\n",
          source_energy_data.num_bins_espc);
   printf("             minimum, maximum energies = %.3f, %.3f keV\n",
@@ -1039,7 +1038,7 @@ void MCGPU::_print_read() {
 void MCGPU::_print_allocated() {
   printf("       Total CPU memory allocated for voxels vector and data "
          "structures = %f Mbytes\n",
-         (voxel_mat_dens_bytes + image_bytes + sizeof(voxel_struct) +
+         (voxel_mat_dens_bytes + params.image_bytes + sizeof(voxel_struct) +
           sizeof(source_struct) + sizeof(detector_struct) +
           sizeof(linear_interp) + 2 * mfp_table_bytes +
           sizeof(rayleigh_struct) + sizeof(compton_struct)) /
@@ -1084,17 +1083,18 @@ void MCGPU::_print_mc_start(time_t clock_start) {
 }
 
 bool MCGPU::_check_angle(double current_angle, int num_p) {
-  if ((current_angle < angularROI_0) || (current_angle > angularROI_1)) {
+  if ((current_angle < params.angularROI_0) ||
+      (current_angle > params.angularROI_1)) {
     printf("         << Skipping projection #%d of %d >> Angle %f degrees: "
            "outside angular region of interest.\n",
-           num_p + 1, num_projections, current_angle * RAD2DEG);
+           num_p + 1, params.num_projections, current_angle * RAD2DEG);
     return false; // Cycle loop: do not simulate this projection!
   }
 
-  if (num_projections != 1)
+  if (params.num_projections != 1)
     printf("\n\n\n   << Simulating Projection %d of %d >> Angle: %lf "
            "degrees.\n\n\n",
-           num_p + 1, num_projections, current_angle * RAD2DEG);
+           num_p + 1, params.num_projections, current_angle * RAD2DEG);
   return true;
 }
 
@@ -1118,13 +1118,15 @@ void MCGPU::_print_finish(clock_t clock_start_beginning,
          "%.3f s.\n\n",
          (time_total_MC_init_report - time_total_MC_simulation));
   printf("          >>> Total number of simulated x rays:  %lld\n",
-         total_histories * ((unsigned long long int)num_projections));
+         params.total_histories *
+             ((unsigned long long int)params.num_projections));
   if (time_total_MC_init_report > 0.000001)
     printf(
         "          >>> Total speed (using %d thread, including initialization "
         "time) [x-rays/s]:  %.2f\n\n",
         1,
-        (double)(total_histories * ((unsigned long long int)num_projections)) /
+        (double)(params.total_histories *
+                 ((unsigned long long int)params.num_projections)) /
             time_total_MC_init_report);
 
   time_t current_time = time(NULL); // Get current time (in seconds)
@@ -1139,38 +1141,41 @@ void MCGPU::_check_block(int &total_threads, int &total_threads_blocks) {
   //    The total number of particles simulated will be increased to the nearest
   //    multiple "histories_per_thread".
   total_threads =
-      (int)(((double)total_histories) / ((double)histories_per_thread) +
+      (int)(((double)params.total_histories) /
+                ((double)params.histories_per_thread) +
             0.9990); // Divide the histories among GPU threads, rounding up
   total_threads_blocks =
-      (int)(((double)total_threads) / ((double)num_threads_per_block) +
+      (int)(((double)total_threads) / ((double)params.num_threads_per_block) +
             0.9990); // Divide the GPU threads among CUDA blocks, rounding up
   if (total_threads_blocks > 65535) {
     printf("\n          WARNING: %d hist per thread would produce %d CUDA "
            "blocks, more than the maximum value of 65535.",
-           histories_per_thread, total_threads_blocks);
+           params.histories_per_thread, total_threads_blocks);
     total_threads_blocks = 65000; // Increase the histories per thread to have
                                   // exactly 65000 blocks.
-    histories_per_thread =
-        (int)(((double)total_histories) /
-                  ((double)(total_threads_blocks * num_threads_per_block)) +
+    params.histories_per_thread =
+        (int)(((double)params.total_histories) /
+                  ((double)(total_threads_blocks *
+                            params.num_threads_per_block)) +
               0.9990);
     printf(" Increasing to %d hist to run exactly %d blocks in the GPU.\n",
-           histories_per_thread, total_threads_blocks);
+           params.histories_per_thread, total_threads_blocks);
   } else if (total_threads_blocks < 1) {
     total_threads_blocks = 1; // Make sure we have at least 1 block to run
   }
 
-  total_histories =
-      ((unsigned long long int)(total_threads_blocks * num_threads_per_block)) *
-      histories_per_thread; // Total histories will be equal or higher than the
-                            // input value due to the rounding up in the
-                            // division of the histories
+  params.total_histories =
+      ((unsigned long long int)(total_threads_blocks *
+                                params.num_threads_per_block)) *
+      params.histories_per_thread; // Total histories will be equal or higher
+                                   // than the input value due to the rounding
+                                   // up in the division of the histories
 
   printf(
       "\n        ==> CUDA: Executing %d blocks of %d threads, with %d "
       "histories in each thread: %lld histories in total (random seed: %d).\n",
-      total_threads_blocks, num_threads_per_block, histories_per_thread,
-      total_histories, seed_input);
+      total_threads_blocks, params.num_threads_per_block,
+      params.histories_per_thread, params.total_histories, params.seed_input);
   fflush(stdout);
   return;
 }

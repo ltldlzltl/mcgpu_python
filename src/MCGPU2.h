@@ -1,16 +1,18 @@
 /*
  * @Author: Tianling Lyu
- * @Date: 2022-08-26 15:33:58
+ * @Date: 2025-01-23 00:38:22
  * @LastEditors: Tianling Lyu
- * @LastEditTime: 2022-09-06 17:18:17
- * @FilePath: \mcgpu_python\src\MCGPU2.h
+ * @LastEditTime: 2026-06-29 14:12:03
+ * @FilePath: /mcgpu_python/src/MCGPU2.h
  */
+
 #pragma comment(linker, "/STACK:102400000,102400000")
 
 #ifndef MCGPU2_H_
 #define MCGPU2_H_
 
 #include "common_defines.h"
+#include "parameters.h"
 
 class DLL_EXPORT MCGPU {
 public:
@@ -51,11 +53,6 @@ private:
   // *** Declare the arrays and structures that will contain the simulation
   // data:
   voxel_struct voxel_data; // Define the geometric constants of the voxel file
-  detector_struct
-      detector_data[MAX_NUM_PROJECTIONS]; // Define an x ray detector (for each
-                                          // projection)
-  source_struct source_data[MAX_NUM_PROJECTIONS]; // Define the particles source
-                                                  // (for each projection)
   source_energy_struct source_energy_data; // Define the source energy spectrum
   linear_interp mfp_table_data;   // Constant data for the linear interpolation
   compton_struct compton_table;   // Structure containing Compton sampling data
@@ -79,8 +76,8 @@ private:
                             // unsigned int to allocate up to 4.2GBytes)
   float density_max[MAX_MATERIALS];
   float density_nominal[MAX_MATERIALS];
-  unsigned long long int *image; // Poiter where image array will be allocated
-  int image_bytes;               // Size of the image array
+
+  ParamStruct params; // Structure containing the simulation parameters
   int mfp_table_bytes, mfp_Woodcock_table_bytes; // Size of the table arrays
   float2 *mfp_Woodcock_table; // Linear interpolation data for the Woodcock mean
                               // free path [cm]
@@ -90,24 +87,9 @@ private:
                     // density, cm^2/g) (2) inverse Compton mean free path
                     // (divided by density, cm^2/g) (3) inverse Rayleigh mean
                     // free path (divided by density, cm^2/g)
-  short dose_ROI_x_min, dose_ROI_x_max, dose_ROI_y_min, dose_ROI_y_max,
-      dose_ROI_z_min,
-      dose_ROI_z_max;      // Coordinates of the dose region of interest (ROI)
-  ulonglong2 *voxels_Edep; // Poiter where the voxel energy deposition array
-                           // will be allocated
-  int voxels_Edep_bytes;   // Size of the voxel Edep array
 
   ulonglong2 materials_dose[MAX_MATERIALS]; // Array for tally_materials_dose.
 
-  unsigned long long int total_histories;
-  int histories_per_thread, seed_input, num_threads_per_block, gpu_id,
-      num_projections;
-  int flag_material_dose;
-  double D_angle, angularROI_0, angularROI_1, initial_angle, SRotAxisD,
-      vertical_translation_per_projection;
-  char file_name_voxels[250], file_name_materials[MAX_MATERIALS][250],
-      file_name_output[250], file_dose_output[250], file_name_espc[250];
-  int output_proj_type;
   float mean_energy_spectrum;
 }; // class MCGPU
 
