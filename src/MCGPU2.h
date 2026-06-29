@@ -24,6 +24,9 @@ public:
   void initialize(const char *filename);
   void run(ScatterImage &output);
   void clear();
+  int get_output_size() const {
+    return params.num_projections * params.detector_data[0].total_num_pixels;
+  }
 
 private:
   //// *** HOST FUNCTIONS *** ////
