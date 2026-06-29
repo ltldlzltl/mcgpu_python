@@ -139,7 +139,9 @@ void MCGPU::initialize(const char *filename) {
   fflush(stdout);
 }
 
-void MCGPU::run() {
+void MCGPU::run(ScatterImage &output) {
+  output.allocate(params.detector_data[0].num_pixels.x,
+                  params.detector_data[0].num_pixels.y, params.num_projections);
   // -- Start time counter:
   time_t current_time = time(NULL); // Get current time (in seconds)
   clock_t clock_start, clock_end,
@@ -428,20 +430,9 @@ void MCGPU::run() {
     // *** Move the images simulated in the GPU (or multiple CPU cores) to the
     // host memory space:
     // *** Report the final results:
-    char file_name_output_num_p[253];
-    if (1 == params.num_projections)
-      strcpy(
-          file_name_output_num_p,
-          params.file_name_output); // Use the input name for single projection
-    else
-      sprintf(file_name_output_num_p, "%s_%04d", params.file_name_output,
-              num_p); // Create the output file name with the input name +
-                      // projection number (4 digits, padding with 0)
-
-    report_image(file_name_output_num_p, params.output_proj_type,
-                 params.detector_data, params.source_data, mean_energy_spectrum,
-                 image, time_elapsed_MC_loop, params.total_histories, num_p,
-                 params.num_projections, params.D_angle, params.initial_angle);
+    report_image(output, params.detector_data, image, time_elapsed_MC_loop,
+                 params.total_histories, num_p, params.num_projections,
+                 params.D_angle, params.initial_angle);
 
     // *** Clear the image after reporting, unless this is the last projection
     // to simulate:

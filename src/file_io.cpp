@@ -1366,21 +1366,10 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-//! Report the tallied image in ASCII and binary form (32-bit floats).
+//! Report the tallied image in binary form (32-bit floats).
 //! Separate images for primary and scatter radiation are generated.
-//!
-//!
-//!       @param[in] file_name_output   File where tallied image is reported
-//!       @param[in] detector_data   Detector description read from the input
-//!       file (pointer to detector_struct)
-//!       @param[in] image  Tallied image (in meV per pixel)
-//!       @param[in] time_elapsed   Time elapsed during the main loop execution
-//!       (in seconds)
-//!       @param[in] total_histories   Total number of x-rays simulated
 ////////////////////////////////////////////////////////////////////////////////
-int report_image(char *file_name_output, int r_output_proj_type,
-                 struct detector_struct *detector_data,
-                 struct source_struct *source_data, float mean_energy_spectrum,
+int report_image(ScatterImage &output, struct detector_struct *detector_data,
                  unsigned long long int *image, double time_elapsed,
                  unsigned long long int total_histories, int current_projection,
                  int num_projections, double D_angle, double initial_angle) {
@@ -1413,74 +1402,35 @@ int report_image(char *file_name_output, int r_output_proj_type,
   int pixels_per_image =
       (detector_data[0].num_pixels.x * detector_data[0].num_pixels.y);
 
-  printf("output_proj_type: %d\n", r_output_proj_type);
-
   // -- Binary output: no longer support ascii output
   float energy_float;
-  char file_binary[250];
-  strncpy(file_binary, file_name_output, 250);
-  strcat(file_binary, ".raw"); // !!BINARY!!
-  std::fstream file_binary_ptr(file_binary, std::ios::out | std::ios::binary);
-  if (!file_binary_ptr.is_open()) {
-    printf("\n\n   !!fopen ERROR report_image!! Binary file %s can not be "
-           "opened for writing!!\n",
-           file_binary);
-    throw std::runtime_error(
-        "report_image binary file can not be opened for writing.");
-  }
 
-  int i;
+  float *noScatter_ptr =
+      output.noScatter + current_projection * pixels_per_image;
+  float *compton_ptr = output.compton + current_projection * pixels_per_image;
+  float *rayleigh_ptr = output.rayleigh + current_projection * pixels_per_image;
+  float *multiscatter_ptr =
+      output.multiscatter + current_projection * pixels_per_image;
 
-  double noScatter_integral = 0.0;
-  double compton_integral = 0.0;
-  double rayleigh_integral = 0.0;
-  double multiscatter_integral = 0.0;
-  float *tmp = new float[pixels_per_image * 4 + 4];
-  memset(tmp, 0, pixels_per_image * 4 * sizeof(float));
-
-  for (i = 0; i < pixels_per_image; i++) {
+  for (int i = 0; i < pixels_per_image; ++i) {
     energy_float = (float)(NORM * (double)(image[i])); // Non-scattered image
-    noScatter_integral += energy_float;
-    tmp[i] = energy_float;
-  }
-  for (i = 0; i < pixels_per_image; i++) {
+    noScatter_ptr[i] = energy_float;
 
     energy_float =
         (float)(NORM * (double)(image[i + pixels_per_image])); // Compton image
-    compton_integral += energy_float;
-    tmp[i + pixels_per_image] = energy_float;
-  }
-  for (i = 0; i < pixels_per_image; i++) {
+    compton_ptr[i] = energy_float;
+
     energy_float =
         (float)(NORM *
                 (double)(image[i + 2 * pixels_per_image])); // Rayleigh image
-    rayleigh_integral += energy_float;
-    tmp[i + 2 * pixels_per_image] = energy_float;
-  }
-  for (i = 0; i < pixels_per_image; i++) {
+    rayleigh_ptr[i] = energy_float;
+
     energy_float =
         (float)(NORM *
                 (double)(image[i + 3 * pixels_per_image])); // Multiple-scatter
                                                             // image
-    multiscatter_integral += energy_float;
-    tmp[i + 3 * pixels_per_image] = energy_float;
+    multiscatter_ptr[i] = energy_float;
   }
-
-  double energy_intergral = noScatter_integral + compton_integral +
-                            rayleigh_integral + multiscatter_integral;
-  float noScatter_ratio = (float)(noScatter_integral / energy_intergral);
-  float compton_ratio = (float)(compton_integral / energy_intergral);
-  float rayleigh_ratio = (float)(rayleigh_integral / energy_intergral);
-  float multiscatter_ratio = (float)(multiscatter_integral / energy_intergral);
-  tmp[4 * pixels_per_image] = noScatter_ratio;
-  tmp[4 * pixels_per_image + 1] = compton_ratio;
-  tmp[4 * pixels_per_image + 2] = rayleigh_ratio;
-  tmp[4 * pixels_per_image + 3] = multiscatter_ratio;
-
-  file_binary_ptr.write(reinterpret_cast<char *>(tmp),
-                        (4 * pixels_per_image + 4) * sizeof(float));
-  file_binary_ptr.close();
-  delete[] tmp;
 
   return 0; // Report could return not 0 to continue the simulation...
 }

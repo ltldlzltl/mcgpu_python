@@ -13,6 +13,7 @@
 
 #include "common_defines.h"
 #include "parameters.h"
+#include "scatter_image.h"
 
 class DLL_EXPORT MCGPU {
 public:
@@ -21,7 +22,7 @@ public:
   ~MCGPU();
   // utility functions
   void initialize(const char *filename);
-  void run();
+  void run(ScatterImage &output);
   void clear();
 
 private:

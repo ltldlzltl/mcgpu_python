@@ -9,6 +9,7 @@
 #define MCGPU_FILEIO_H_
 #include "common_defines.h"
 #include "parameters.h"
+#include "scatter_image.h"
 #include <zlib.h>
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -124,21 +125,10 @@ void load_material(char file_name_materials[MAX_MATERIALS][250],
                    struct compton_struct *compton_table_ptr);
 
 ////////////////////////////////////////////////////////////////////////////////
-//! Report the tallied image in ASCII and binary form (32-bit floats).
+//! Report the tallied image in binary form (32-bit floats).
 //! Separate images for primary and scatter radiation are generated.
-//!
-//!
-//!       @param[in] file_name_output   File where tallied image is reported
-//!       @param[in] detector_data   Detector description read from the input
-//!       file (pointer to detector_struct)
-//!       @param[in] image  Tallied image (in meV per pixel)
-//!       @param[in] time_elapsed   Time elapsed during the main loop execution
-//!       (in seconds)
-//!       @param[in] total_histories   Total number of x-rays simulated
 ////////////////////////////////////////////////////////////////////////////////
-int report_image(char *file_name_output, int r_output_proj_type,
-                 struct detector_struct *detector_data,
-                 struct source_struct *source_data, float mean_energy_spectrum,
+int report_image(ScatterImage &output, struct detector_struct *detector_data,
                  unsigned long long int *image, double time_elapsed,
                  unsigned long long int total_histories, int current_projection,
                  int num_projections, double D_angle, double initial_angle);
