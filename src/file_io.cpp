@@ -975,6 +975,136 @@ void load_voxels(char *file_name_voxels, float *density_max,
   gzclose(file_ptr); // Close input file    !!zlib!!
 }
 
+void load_voxel_data(const float *material, const float *density, const int nx,
+                     const int ny, const int nz, const float dx, const float dy,
+                     const float dz, float *density_max,
+                     struct voxel_struct *voxel_data,
+                     float2 **voxel_mat_dens_ptr,
+                     unsigned int *voxel_mat_dens_bytes,
+                     short int *dose_ROI_x_max, short int *dose_ROI_y_max,
+                     short int *dose_ROI_z_max) {
+  voxel_data->num_voxels.x = nx;
+  voxel_data->num_voxels.y = ny;
+  voxel_data->num_voxels.z = nz;
+  float3 voxel_size;
+  voxel_size.x = dx;
+  voxel_size.y = dy;
+  voxel_size.z = dz;
+
+  // -- Store the size of the voxel bounding box (used in the source function):
+  voxel_data->size_bbox.x = voxel_data->num_voxels.x * voxel_size.x;
+  voxel_data->size_bbox.y = voxel_data->num_voxels.y * voxel_size.y;
+  voxel_data->size_bbox.z = voxel_data->num_voxels.z * voxel_size.z;
+
+  printf("       Number of voxels: %d x %d x %d =  "
+         "%d\n",
+         voxel_data->num_voxels.x, voxel_data->num_voxels.y,
+         voxel_data->num_voxels.z,
+         (voxel_data->num_voxels.x * voxel_data->num_voxels.y *
+          voxel_data->num_voxels.z));
+  printf("       Size of the input voxels: %f x %f x %f cm  (voxel volume=%f "
+         "cm^3)\n",
+         voxel_size.x, voxel_size.y, voxel_size.z,
+         voxel_size.x * voxel_size.y * voxel_size.z);
+  printf("       Voxel bounding box size: %f x %f x %f cm\n",
+         voxel_data->size_bbox.x, voxel_data->size_bbox.y,
+         voxel_data->size_bbox.z);
+
+  // -- Make sure the input number of voxels in the vox file is compatible with
+  // the input dose ROI (ROI assumes first voxel is index 0):
+  if ((*dose_ROI_x_max + 1) > (voxel_data->num_voxels.x) ||
+      (*dose_ROI_y_max + 1) > (voxel_data->num_voxels.y) ||
+      (*dose_ROI_z_max + 1) > (voxel_data->num_voxels.z)) {
+    printf("\n       The input region of interest for the dose deposition is "
+           "larger than the size of the voxelized geometry:\n");
+    *dose_ROI_x_max = min_value(voxel_data->num_voxels.x - 1, *dose_ROI_x_max);
+    *dose_ROI_y_max = min_value(voxel_data->num_voxels.y - 1, *dose_ROI_y_max);
+    *dose_ROI_z_max = min_value(voxel_data->num_voxels.z - 1, *dose_ROI_z_max);
+    printf("       updating the ROI max limits to fit the geometry -> "
+           "dose_ROI_max=(%d, %d, %d)\n",
+           *dose_ROI_x_max + 1, *dose_ROI_y_max + 1,
+           *dose_ROI_z_max +
+               1); // Allowing the input of an ROI larger than the voxel volume:
+                   // in this case some of the allocated memory will be wasted
+                   // but the program will run ok.
+  }
+
+  if ((*dose_ROI_x_max + 1) == (voxel_data->num_voxels.x) &&
+      (*dose_ROI_y_max + 1) == (voxel_data->num_voxels.y) &&
+      (*dose_ROI_z_max + 1) == (voxel_data->num_voxels.z))
+    printf("       The voxel dose tally ROI covers the entire voxelized "
+           "phantom: the dose to every voxel will be tallied.\n");
+  else
+    printf("       The voxel dose tally ROI covers only a fraction of the "
+           "voxelized phantom: the dose to voxels outside the ROI will not be "
+           "tallied.\n");
+
+  // -- Store the inverse of the pixel sides (in cm) to speed up the particle
+  // location in voxels.
+  voxel_data->inv_voxel_size.x = 1.0f / (voxel_size.x);
+  voxel_data->inv_voxel_size.y = 1.0f / (voxel_size.y);
+  voxel_data->inv_voxel_size.z = 1.0f / (voxel_size.z);
+
+  // -- Allocate the voxel matrix and store array size:
+  *voxel_mat_dens_bytes = sizeof(float2) * (voxel_data->num_voxels.x) *
+                          (voxel_data->num_voxels.y) *
+                          (voxel_data->num_voxels.z);
+  *voxel_mat_dens_ptr = (float2 *)malloc(*voxel_mat_dens_bytes);
+  if (*voxel_mat_dens_ptr == NULL) {
+    printf("\n\n   !!malloc ERROR load_voxels!! Not enough memory to allocate "
+           "%d voxels (%f Mbytes)!!\n\n",
+           (voxel_data->num_voxels.x * voxel_data->num_voxels.y *
+            voxel_data->num_voxels.z),
+           (*voxel_mat_dens_bytes) / (1024.f * 1024.f));
+    throw std::runtime_error("Not enough memory to allocate voxels.");
+  }
+  printf("\n    -- Initializing the voxel material and density vector (%f "
+         "Mbytes)...\n",
+         (*voxel_mat_dens_bytes) / (1024.f * 1024.f));
+  fflush(stdout);
+
+  // -- Read the voxel densities:
+  int i, k, dummy_material;
+  float dummy_density;
+  float2 *voxels_ptr = *voxel_mat_dens_ptr;
+
+  for (k = 0; k < MAX_MATERIALS; k++)
+    density_max[k] = -999.0f; // Init array with an impossible low density value
+
+  for (i = 0; i < nx * ny * nz; i++) {
+    dummy_material = static_cast<int>(material[i]);
+    dummy_density = density[i];
+    if (dummy_material > MAX_MATERIALS) {
+      printf("\n\n   !!ERROR load_voxel_data!! Voxel material number too "
+             "high!! #mat=%d, MAX_MATERIALS=%d\n\n",
+             dummy_material, MAX_MATERIALS);
+      throw std::runtime_error("Voxel material number too high.");
+    }
+    if (dummy_material < 1) {
+      printf("\n\n   !!ERROR load_voxel_data!! Voxel material number can not "
+             "be zero or negative!! #mat=%d\n\n",
+             dummy_material);
+      throw std::runtime_error("Invalid voxel material number.");
+    }
+    if (dummy_density < 1.0e-9f) {
+      printf("\n\n   !!ERROR load_voxel_data!! Voxel density can not be 0 or "
+             "negative: #mat=%d, density=%f\n\n",
+             dummy_material, dummy_density);
+      throw std::runtime_error("Invalid voxel density.");
+    }
+    if (dummy_density > density_max[dummy_material - 1])
+      density_max[dummy_material - 1] =
+          dummy_density; // Store maximum density for each material
+
+    (*voxels_ptr).x = static_cast<float>(dummy_material) +
+                      0.0001f; // Assign material value as float (the integer
+                               // value will be recovered by truncation)
+    (*voxels_ptr).y = dummy_density; // Assign density value
+
+    voxels_ptr++; // Move to next voxel
+  }
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 //! Read the material input files and set the mean free paths and the
 //! "linear_interp" structures. Find the material nominal density. Set the

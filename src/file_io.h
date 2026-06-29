@@ -75,6 +75,15 @@ void load_voxels(char *file_name_voxels, float *density_max,
                  unsigned int *voxel_mat_dens_bytes, short int *dose_ROI_x_max,
                  short int *dose_ROI_y_max, short int *dose_ROI_z_max);
 
+void load_voxel_data(const float *material, const float *density, const int nx,
+                     const int ny, const int nz, const float dx, const float dy,
+                     const float dz, float *density_max,
+                     struct voxel_struct *voxel_data,
+                     float2 **voxel_mat_dens_ptr,
+                     unsigned int *voxel_mat_dens_bytes,
+                     short int *dose_ROI_x_max, short int *dose_ROI_y_max,
+                     short int *dose_ROI_z_max);
+
 ////////////////////////////////////////////////////////////////////////////////
 //! Read the material input files and set the mean free paths and the
 //! "linear_interp" structures. Find the material nominal density. Set the
