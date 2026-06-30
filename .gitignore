@@ -5,3 +5,4 @@ mcgpu_python
 output
 build/
 profile/
+*.exp
