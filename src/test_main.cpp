@@ -6,12 +6,46 @@
  * @FilePath: \mcgpu_python\src\test_main.cpp
  */
 #include "MCGPU2.h"
+#include "file_io.h"
+#include "parameters.h"
 
 int main() {
   const char *filename = "../../test/110kVp_water15cm.in";
+  ParamStruct params;
+  read_input(filename, params);
+
   MCGPU mcgpu;
+  mcgpu.initialize_from_params(params);
+
+  int nx = 300;
+  int ny = 300;
+  int nz = 300;
+  float dx = 0.1f;
+  float dy = 0.1f;
+  float dz = 0.1f;
+  const char *material_file = "../../test/column_15cm_material.raw";
+  const char *density_file = "../../test/column_15cm_density.raw";
+  int Nvox = nx * ny * nz;
+  std::ifstream material_ifs(material_file, std::ios::in | std::ios::binary);
+  if (!material_ifs) {
+    std::cerr << "Failed to open material file: " << material_file << std::endl;
+    return 1;
+  }
+  float *material = new float[Nvox];
+  material_ifs.read(reinterpret_cast<char *>(material), Nvox * sizeof(float));
+  material_ifs.close();
+  std::ifstream density_ifs(density_file, std::ios::in | std::ios::binary);
+  if (!density_ifs) {
+    std::cerr << "Failed to open density file: " << density_file << std::endl;
+    delete[] material;
+    return 1;
+  }
+  float *density = new float[Nvox];
+  density_ifs.read(reinterpret_cast<char *>(density), Nvox * sizeof(float));
+  density_ifs.close();
+  mcgpu.load_input(material, density, nx, ny, nz, dx, dy, dz);
+
   ScatterImage output;
-  mcgpu.initialize(filename);
   mcgpu.run(output);
   int N = mcgpu.get_output_size();
   mcgpu.clear();

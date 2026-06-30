@@ -62,7 +62,47 @@ struct ParamStruct {
   void clear() {}
 
   ParamStruct(const ParamStruct &) = delete;
-  ParamStruct &operator=(const ParamStruct &) = delete;
+  ParamStruct &operator=(const ParamStruct &param) {
+    if (this != &param) {
+      total_histories = param.total_histories;
+      seed_input = param.seed_input;
+      gpu_id = param.gpu_id;
+      num_threads_per_block = param.num_threads_per_block;
+      histories_per_thread = param.histories_per_thread;
+      image_bytes = param.image_bytes;
+      num_projections = param.num_projections;
+      D_angle = param.D_angle;
+      angularROI_0 = param.angularROI_0;
+      angularROI_1 = param.angularROI_1;
+      initial_angle = param.initial_angle;
+      voxels_Edep_bytes = param.voxels_Edep_bytes;
+      dose_ROI_x_min = param.dose_ROI_x_min;
+      dose_ROI_x_max = param.dose_ROI_x_max;
+      dose_ROI_y_min = param.dose_ROI_y_min;
+      dose_ROI_y_max = param.dose_ROI_y_max;
+      dose_ROI_z_min = param.dose_ROI_z_min;
+      dose_ROI_z_max = param.dose_ROI_z_max;
+      SRotAxisD = param.SRotAxisD;
+      vertical_translation_per_projection =
+          param.vertical_translation_per_projection;
+      flag_material_dose = param.flag_material_dose;
+
+      memcpy(detector_data, param.detector_data, sizeof(detector_data));
+      memcpy(source_data, param.source_data, sizeof(source_data));
+      memcpy(file_name_voxels, param.file_name_voxels,
+             sizeof(file_name_voxels));
+      memcpy(file_name_output, param.file_name_output,
+             sizeof(file_name_output));
+      memcpy(file_name_espc, param.file_name_espc, sizeof(file_name_espc));
+      memcpy(file_dose_output, param.file_dose_output,
+             sizeof(file_dose_output));
+      for (size_t i = 0; i < MAX_MATERIALS; ++i) {
+        memcpy(file_name_materials[i], param.file_name_materials[i],
+               sizeof(file_name_materials[i]));
+      }
+    }
+    return *this;
+  }
   ~ParamStruct() { clear(); }
 };
 

@@ -38,28 +38,7 @@ MCGPU::~MCGPU() { clear(); }
 
 void MCGPU::initialize(const char *filename) {
   // cleanup params and pointers
-  CHECK_AND_DELETE(image);
-  CHECK_AND_DELETE(voxels_Edep);
-  CHECK_AND_DELETE(voxel_mat_dens);
-  voxel_mat_dens_bytes = 0;
-  mfp_table_bytes = -1;
-  mfp_Woodcock_table_bytes = -1;
-  CHECK_AND_DELETE(mfp_table_a);
-  CHECK_AND_DELETE(mfp_table_b);
-  CHECK_AND_DELETE(mfp_Woodcock_table);
-  mean_energy_spectrum = 0.0;
-  // -- cleanup the pointers to the device global memory, when using the GPU:
-  CHECK_AND_FREE(voxel_mat_dens_device);
-  CHECK_AND_FREE(mfp_Woodcock_table_device);
-  CHECK_AND_FREE(mfp_table_a_device);
-  CHECK_AND_FREE(mfp_table_b_device);
-  CHECK_AND_FREE(image_device);
-  CHECK_AND_FREE(rayleigh_table_device);
-  CHECK_AND_FREE(compton_table_device);
-  CHECK_AND_FREE(voxels_Edep_device);
-  CHECK_AND_FREE(detector_data_device);
-  CHECK_AND_FREE(source_data_device);
-  CHECK_AND_FREE(materials_dose_device);
+  this->clear();
   for (size_t kk = 0; kk < MAX_MATERIALS; kk++) {
     materials_dose[kk].x = 0; // Initializing data !!tally_materials_dose!!
     materials_dose[kk].y = 0;
@@ -139,6 +118,100 @@ void MCGPU::initialize(const char *filename) {
   fflush(stdout);
 }
 
+void MCGPU::initialize_from_params(const ParamStruct &params_in) {
+  // cleanup params and pointers
+  this->clear();
+  for (size_t kk = 0; kk < MAX_MATERIALS; kk++) {
+    materials_dose[kk].x = 0; // Initializing data !!tally_materials_dose!!
+    materials_dose[kk].y = 0;
+    density_nominal[kk] = -1.0f;
+  }
+  _print_init();
+
+  this->params = params_in;
+  // *** Allocate array for the 4 detected images (non-scattered, Compton,
+  // Rayleigh, multiple-scatter):
+  int pixels_per_image = params.detector_data[0].num_pixels.x *
+                         params.detector_data[0].num_pixels.y;
+  params.image_bytes = 4 * pixels_per_image * sizeof(unsigned long long int);
+  (image) = (unsigned long long int *)malloc(params.image_bytes);
+  if (image == NULL) {
+    printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d pixels "
+           "for the 4 scatter images (%f Mbytes)!!\n\n",
+           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
+    throw std::runtime_error(
+        "Not enough memory to allocate array for 4 scatter images.");
+  } else {
+    printf("       Array for 4 scatter images correctly allocated (%d pixels, "
+           "%f Mbytes)\n",
+           pixels_per_image, params.image_bytes / (1024.f * 1024.f));
+  }
+
+  // *** Allocate dose and dose^2 array if tally active:
+  int num_voxels_ROI =
+      ((int)(params.dose_ROI_x_max - params.dose_ROI_x_min + 1)) *
+      ((int)(params.dose_ROI_y_max - params.dose_ROI_y_min + 1)) *
+      ((int)(params.dose_ROI_z_max - params.dose_ROI_z_min + 1));
+  if ((params.dose_ROI_x_max) > -1) {
+    params.voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
+    (voxels_Edep) = (ulonglong2 *)malloc(params.voxels_Edep_bytes);
+    if (voxels_Edep == NULL) {
+      printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d voxels "
+             "for the deposited dose (and uncertainty) array (%f Mbytes)!!\n\n",
+             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+      throw std::runtime_error(
+          "Not enough memory to allocate array for deposited dose.");
+    } else {
+      printf("       Array for the deposited dose ROI (and uncertainty) "
+             "correctly allocated (%d voxels, %f Mbytes)\n",
+             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+    }
+  } else {
+    (voxels_Edep) = nullptr;
+  }
+
+  // *** Initialize the voxel dose to 0 in the CPU. Not necessary for the CUDA
+  // code if dose matrix init. in the GPU global memory using a GPU kernel, but
+  // needed if using cudaMemcpy.
+  if ((params.dose_ROI_x_max) > -1) {
+    memset(voxels_Edep, 0,
+           params.voxels_Edep_bytes); // Init memory space to 0.
+  }
+
+  // *** Read the energy spectrum and initialize its sampling with the Walker
+  // aliasing method:
+  mean_energy_spectrum = 0.0f;
+  init_energy_spectrum(params.file_name_espc, &source_energy_data,
+                       &mean_energy_spectrum);
+
+  _print_read();
+
+  // *** Set the detectors and sources for the CT trajectory (if needed, ie, for
+  // more than one projection):
+  if (params.num_projections != 1) {
+    set_CT_trajectory(
+        params.num_projections, params.D_angle, params.angularROI_0,
+        params.angularROI_1, params.SRotAxisD, params.source_data,
+        params.detector_data, params.vertical_translation_per_projection);
+  }
+
+  fflush(stdout);
+}
+
+void MCGPU::load_input(const float *material, const float *density,
+                       const int nx, const int ny, const int nz, const float dx,
+                       const float dy, const float dz) {
+  // *** Read the voxel data and allocate the density map matrix. Return the
+  // maximum density:
+  load_voxel_data(material, density, nx, ny, nz, dx, dy, dz, density_max,
+                  &voxel_data, &voxel_mat_dens, &voxel_mat_dens_bytes,
+                  &params.dose_ROI_x_max, &params.dose_ROI_y_max,
+                  &params.dose_ROI_z_max);
+  _print_allocated();
+
+  return;
+}
+
 void MCGPU::run(ScatterImage &output) {
   output.allocate(params.detector_data[0].num_pixels.x,
                   params.detector_data[0].num_pixels.y, params.num_projections);
@@ -152,13 +225,6 @@ void MCGPU::run(ScatterImage &output) {
 
   double time_elapsed_MC_loop = 0.0, time_total_MC_simulation = 0.0,
          time_total_MC_init_report = 0.0;
-
-  // *** Read the voxel data and allocate the density map matrix. Return the
-  // maximum density:
-  load_voxels(params.file_name_voxels, density_max, &voxel_data,
-              &voxel_mat_dens, &voxel_mat_dens_bytes, &params.dose_ROI_x_max,
-              &params.dose_ROI_y_max, &params.dose_ROI_z_max);
-  _print_allocated();
 
   // *** Read the material mean free paths and set the interaction table in a
   // "linear_interp" structure:
@@ -507,18 +573,29 @@ void MCGPU::clear() {
   // already cleaned for MPI threads other than root after copying data to the
   // GPU:
   params.clear();
-  CHECK_AND_DELETE(mfp_Woodcock_table);
+  // cleanup params and pointers
+  CHECK_AND_DELETE(image);
+  CHECK_AND_DELETE(voxels_Edep);
+  CHECK_AND_DELETE(voxel_mat_dens);
+  voxel_mat_dens_bytes = 0;
+  mfp_table_bytes = -1;
+  mfp_Woodcock_table_bytes = -1;
   CHECK_AND_DELETE(mfp_table_a);
   CHECK_AND_DELETE(mfp_table_b);
-  CHECK_AND_DELETE(voxel_mat_dens);
+  CHECK_AND_DELETE(mfp_Woodcock_table);
+  mean_energy_spectrum = 0.0;
+  // -- cleanup the pointers to the device global memory, when using the GPU:
   CHECK_AND_FREE(voxel_mat_dens_device);
-  CHECK_AND_FREE(image_device);
   CHECK_AND_FREE(mfp_Woodcock_table_device);
   CHECK_AND_FREE(mfp_table_a_device);
   CHECK_AND_FREE(mfp_table_b_device);
+  CHECK_AND_FREE(image_device);
+  CHECK_AND_FREE(rayleigh_table_device);
+  CHECK_AND_FREE(compton_table_device);
   CHECK_AND_FREE(voxels_Edep_device);
-  cudaDeviceReset(); // Destroy the CUDA context before ending program (flush
-                     // visual debugger data).
+  CHECK_AND_FREE(detector_data_device);
+  CHECK_AND_FREE(source_data_device);
+  CHECK_AND_FREE(materials_dose_device);
   return;
 }
 

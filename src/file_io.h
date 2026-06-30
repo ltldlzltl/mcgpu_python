@@ -16,7 +16,7 @@
 //! Read the input file given in the command line and return the significant
 //! data.
 ////////////////////////////////////////////////////////////////////////////////
-void read_input(const char *f, ParamStruct &params);
+void DLL_EXPORT read_input(const char *f, ParamStruct &params);
 
 ////////////////////////////////////////////////////////////////////////////////
 //! Extract a file name from an input text line, trimming the initial blanks,

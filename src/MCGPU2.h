@@ -22,6 +22,10 @@ public:
   ~MCGPU();
   // utility functions
   void initialize(const char *filename);
+  void initialize_from_params(const ParamStruct &params_in);
+  void load_input(const float *material, const float *density, const int nx,
+                  const int ny, const int nz, const float dx, const float dy,
+                  const float dz);
   void run(ScatterImage &output);
   void clear();
   int get_output_size() const {
