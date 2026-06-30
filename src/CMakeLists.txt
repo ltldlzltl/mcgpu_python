@@ -25,6 +25,29 @@ target_link_libraries(mcgpu PUBLIC
     zlibwapi
 )
 
+add_library(PythonInterface 
+    SHARED 
+        python_parameter.cpp
+)
+
+# Set output name to match expected import name
+set_target_properties(PythonInterface PROPERTIES
+    OUTPUT_NAME "mcgpu_python"
+    PREFIX ""  # Remove lib prefix on Windows
+    SUFFIX ".pyd"  # Generate .pyd extension on Windows
+)
+
+target_link_libraries(PythonInterface
+    PUBLIC
+        mcgpu
+)
+
+target_include_directories(PythonInterface
+    PRIVATE
+        ${Python3_INCLUDE_DIRS}
+        ${Python3_NumPy_INCLUDE_DIRS}
+)
+
 if (ENABLE_TESTING)
     add_subdirectory(tests)
 endif()

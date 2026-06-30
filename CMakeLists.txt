@@ -14,6 +14,22 @@ else()
     message(STATUS "CUDA not found")
 endif()
 
+# Find Python
+set(Python3_FIND_VIRTUALENV FIRST)
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development NumPy)
+# set(Python3_LIBRARY_RELEASE "D:/Anaconda3/libs/python39.lib")
+set(PYTHONHOME ${Python3_LIBRARY_DIRS}/..)
+
+message(STATUS "======== Python Configurations ========")
+message(STATUS "Python3_EXECUTABLE: ${Python3_EXECUTABLE}")
+message(STATUS "Python3_INCLUDE_DIRS: ${Python3_INCLUDE_DIRS}")
+message(STATUS "Python3_LIBRARY_DIRS: ${Python3_LIBRARY_DIRS}")
+message(STATUS "Python3_LIBRARIES: ${Python3_LIBRARIES}")
+message(STATUS "Python3_VERSION: ${Python3_VERSION}")
+message(STATUS "Python3_NumPy_INCLUDE_DIRS: ${Python3_NumPy_INCLUDE_DIRS}")
+message(STATUS "PYTHONHOME: ${PYTHONHOME}")
+message(STATUS "======================================")
+
 if(MSVC)
     set(CXX_FLAGS "/EHsc")
     set(CMAKE_CXX_FLAGS_DEBUG "/Od /Zi")
