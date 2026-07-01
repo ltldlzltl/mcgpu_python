@@ -68,6 +68,7 @@ private:
   rayleigh_struct rayleigh_table; // Structure containing Rayleigh sampling data
                                   // (to be copied to CONSTANT memory)
   unsigned long long *image;
+  int voxels_Edep_bytes;
   ulonglong2 *voxels_Edep;
   // -- Declare the pointers to the device global memory, when using the GPU:
   float2 *voxel_mat_dens_device, *mfp_Woodcock_table_device;

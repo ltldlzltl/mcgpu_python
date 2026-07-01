@@ -10,7 +10,16 @@
 #include <stdexcept>
 
 PyObject *GetAttr(PyObject *obj, const char *attr_name) {
-  PyObject *attr = PyObject_GetAttrString(obj, attr_name);
+  PyObject *attr = nullptr;
+  if (PyDict_Check(obj)) {
+    // PyDict_GetItemString returns a borrowed reference.
+    attr = PyDict_GetItemString(obj, attr_name);
+    if (attr) {
+      Py_INCREF(attr);
+    }
+  } else {
+    attr = PyObject_GetAttrString(obj, attr_name);
+  }
   if (!attr) {
     throw std::runtime_error(std::string("Failed to get attribute: ") +
                              attr_name);
@@ -83,9 +92,6 @@ void ParamAdapter::convert(PyObject *py_params, ParamStruct &params) {
     params.initial_angle =
         get_double_from_pyobject(GetAttr(py_params, "initial_angle"));
     printf("initial_angle: %f\n", params.initial_angle);
-    params.voxels_Edep_bytes =
-        get_int_from_pyobject(GetAttr(py_params, "voxels_Edep_bytes"));
-    printf("voxels_Edep_bytes: %d\n", params.voxels_Edep_bytes);
     params.dose_ROI_x_min =
         get_short_from_pyobject(GetAttr(py_params, "dose_ROI_x_min"));
     printf("dose_ROI_x_min: %d\n", params.dose_ROI_x_min);

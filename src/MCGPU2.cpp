@@ -73,18 +73,18 @@ void MCGPU::initialize(const char *filename) {
       ((int)(params.dose_ROI_y_max - params.dose_ROI_y_min + 1)) *
       ((int)(params.dose_ROI_z_max - params.dose_ROI_z_min + 1));
   if ((params.dose_ROI_x_max) > -1) {
-    params.voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
-    (voxels_Edep) = (ulonglong2 *)malloc(params.voxels_Edep_bytes);
+    voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
+    (voxels_Edep) = (ulonglong2 *)malloc(voxels_Edep_bytes);
     if (voxels_Edep == NULL) {
       printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d voxels "
              "for the deposited dose (and uncertainty) array (%f Mbytes)!!\n\n",
-             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+             num_voxels_ROI, voxels_Edep_bytes / (1024.f * 1024.f));
       throw std::runtime_error(
           "Not enough memory to allocate array for deposited dose.");
     } else {
       printf("       Array for the deposited dose ROI (and uncertainty) "
              "correctly allocated (%d voxels, %f Mbytes)\n",
-             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+             num_voxels_ROI, voxels_Edep_bytes / (1024.f * 1024.f));
     }
   } else {
     (voxels_Edep) = nullptr;
@@ -95,7 +95,7 @@ void MCGPU::initialize(const char *filename) {
   // needed if using cudaMemcpy.
   if ((params.dose_ROI_x_max) > -1) {
     memset(voxels_Edep, 0,
-           params.voxels_Edep_bytes); // Init memory space to 0.
+           voxels_Edep_bytes); // Init memory space to 0.
   }
 
   // *** Read the energy spectrum and initialize its sampling with the Walker
@@ -153,18 +153,18 @@ void MCGPU::initialize_from_params(const ParamStruct &params_in) {
       ((int)(params.dose_ROI_y_max - params.dose_ROI_y_min + 1)) *
       ((int)(params.dose_ROI_z_max - params.dose_ROI_z_min + 1));
   if ((params.dose_ROI_x_max) > -1) {
-    params.voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
-    (voxels_Edep) = (ulonglong2 *)malloc(params.voxels_Edep_bytes);
+    voxels_Edep_bytes = num_voxels_ROI * sizeof(ulonglong2);
+    (voxels_Edep) = (ulonglong2 *)malloc(voxels_Edep_bytes);
     if (voxels_Edep == NULL) {
       printf("\n\n   !!malloc ERROR!! Not enough memory to allocate %d voxels "
              "for the deposited dose (and uncertainty) array (%f Mbytes)!!\n\n",
-             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+             num_voxels_ROI, voxels_Edep_bytes / (1024.f * 1024.f));
       throw std::runtime_error(
           "Not enough memory to allocate array for deposited dose.");
     } else {
       printf("       Array for the deposited dose ROI (and uncertainty) "
              "correctly allocated (%d voxels, %f Mbytes)\n",
-             num_voxels_ROI, params.voxels_Edep_bytes / (1024.f * 1024.f));
+             num_voxels_ROI, voxels_Edep_bytes / (1024.f * 1024.f));
     }
   } else {
     (voxels_Edep) = nullptr;
@@ -175,7 +175,7 @@ void MCGPU::initialize_from_params(const ParamStruct &params_in) {
   // needed if using cudaMemcpy.
   if ((params.dose_ROI_x_max) > -1) {
     memset(voxels_Edep, 0,
-           params.voxels_Edep_bytes); // Init memory space to 0.
+           voxels_Edep_bytes); // Init memory space to 0.
   }
 
   // *** Read the energy spectrum and initialize its sampling with the Walker
@@ -269,7 +269,7 @@ void MCGPU::run(ScatterImage &output) {
       mfp_table_b, &mfp_table_a_device, &mfp_table_b_device, mfp_table_bytes,
       &rayleigh_table, &rayleigh_table_device, &compton_table,
       &compton_table_device, &detector_data_device, &source_data_device,
-      voxels_Edep, &voxels_Edep_device, params.voxels_Edep_bytes,
+      voxels_Edep, &voxels_Edep_device, voxels_Edep_bytes,
       &params.dose_ROI_x_min, &params.dose_ROI_x_max, &params.dose_ROI_y_min,
       &params.dose_ROI_y_max, &params.dose_ROI_z_min, &params.dose_ROI_z_max,
       materials_dose, &materials_dose_device, params.flag_material_dose,
@@ -517,7 +517,7 @@ void MCGPU::run(ScatterImage &output) {
     clock_kernel = clock();
 
     checkCudaErrors(
-        cudaMemcpy(voxels_Edep, voxels_Edep_device, params.voxels_Edep_bytes,
+        cudaMemcpy(voxels_Edep, voxels_Edep_device, voxels_Edep_bytes,
                    cudaMemcpyDeviceToHost)); // Copy final dose results to host
                                              // (for every MPI threads)
 

@@ -29,7 +29,6 @@ struct ParamStruct {
   double angularROI_0;
   double angularROI_1;
   double initial_angle;
-  int voxels_Edep_bytes;
   char file_dose_output[250];
   short dose_ROI_x_min;
   short dose_ROI_x_max;
@@ -45,10 +44,10 @@ struct ParamStruct {
       : total_histories(0), seed_input(0), gpu_id(0), num_threads_per_block(0),
         histories_per_thread(0), image_bytes(0), num_projections(0),
         D_angle(-1.0), angularROI_0(0.0), angularROI_1(0.0), initial_angle(0.0),
-        voxels_Edep_bytes(0), dose_ROI_x_min(-1), dose_ROI_x_max(-1),
-        dose_ROI_y_min(-1), dose_ROI_y_max(-1), dose_ROI_z_min(-1),
-        dose_ROI_z_max(-1), SRotAxisD(-1.0),
-        vertical_translation_per_projection(0.0), flag_material_dose(0) {
+        dose_ROI_x_min(-1), dose_ROI_x_max(-1), dose_ROI_y_min(-1),
+        dose_ROI_y_max(-1), dose_ROI_z_min(-1), dose_ROI_z_max(-1),
+        SRotAxisD(-1.0), vertical_translation_per_projection(0.0),
+        flag_material_dose(0) {
     memset(file_name_voxels, 0, sizeof(file_name_voxels));
     memset(file_name_output, 0, sizeof(file_name_output));
     memset(file_name_espc, 0, sizeof(file_name_espc));
@@ -74,7 +73,6 @@ struct ParamStruct {
       angularROI_0 = param.angularROI_0;
       angularROI_1 = param.angularROI_1;
       initial_angle = param.initial_angle;
-      voxels_Edep_bytes = param.voxels_Edep_bytes;
       dose_ROI_x_min = param.dose_ROI_x_min;
       dose_ROI_x_max = param.dose_ROI_x_max;
       dose_ROI_y_min = param.dose_ROI_y_min;
@@ -116,7 +114,6 @@ struct ParamStruct {
     printf("angularROI_0: %f\n", angularROI_0);
     printf("angularROI_1: %f\n", angularROI_1);
     printf("initial_angle: %f\n", initial_angle);
-    printf("voxels_Edep_bytes: %d\n", voxels_Edep_bytes);
     printf("dose_ROI_x_min: %d\n", dose_ROI_x_min);
     printf("dose_ROI_x_max: %d\n", dose_ROI_x_max);
     printf("dose_ROI_y_min: %d\n", dose_ROI_y_min);
