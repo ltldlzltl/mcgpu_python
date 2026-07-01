@@ -19,7 +19,6 @@ struct ParamStruct {
   detector_struct detector_data[MAX_NUM_PROJECTIONS];
   int image_bytes;
   source_struct source_data[MAX_NUM_PROJECTIONS];
-  source_energy_struct source_energy_data;
   char file_name_voxels[250];
   char file_name_materials[MAX_MATERIALS][250];
   char file_name_output[250];
@@ -104,6 +103,39 @@ struct ParamStruct {
     return *this;
   }
   ~ParamStruct() { clear(); }
+
+  void print() const {
+    printf("total_histories: %llu\n", total_histories);
+    printf("seed_input: %d\n", seed_input);
+    printf("gpu_id: %d\n", gpu_id);
+    printf("num_threads_per_block: %d\n", num_threads_per_block);
+    printf("histories_per_thread: %d\n", histories_per_thread);
+    printf("image_bytes: %d\n", image_bytes);
+    printf("num_projections: %d\n", num_projections);
+    printf("D_angle: %f\n", D_angle);
+    printf("angularROI_0: %f\n", angularROI_0);
+    printf("angularROI_1: %f\n", angularROI_1);
+    printf("initial_angle: %f\n", initial_angle);
+    printf("voxels_Edep_bytes: %d\n", voxels_Edep_bytes);
+    printf("dose_ROI_x_min: %d\n", dose_ROI_x_min);
+    printf("dose_ROI_x_max: %d\n", dose_ROI_x_max);
+    printf("dose_ROI_y_min: %d\n", dose_ROI_y_min);
+    printf("dose_ROI_y_max: %d\n", dose_ROI_y_max);
+    printf("dose_ROI_z_min: %d\n", dose_ROI_z_min);
+    printf("dose_ROI_z_max: %d\n", dose_ROI_z_max);
+    printf("SRotAxisD: %f\n", SRotAxisD);
+    printf("vertical_translation_per_projection: %f\n",
+           vertical_translation_per_projection);
+    printf("flag_material_dose: %d\n", flag_material_dose);
+
+    for (size_t i = 0; i < MAX_MATERIALS; ++i) {
+      printf("file_name_materials[%zu]: %s\n", i, file_name_materials[i]);
+    }
+    printf("file_name_voxels: %s\n", file_name_voxels);
+    printf("file_name_output: %s\n", file_name_output);
+    printf("file_name_espc: %s\n", file_name_espc);
+    printf("file_dose_output: %s\n", file_dose_output);
+  }
 };
 
 #endif

@@ -15,7 +15,7 @@
  * @brief Adapts Python parameters to C++ parameter structure
  *
  */
-class ParamAdapter {
+class DLL_EXPORT ParamAdapter {
 public:
   /**
    * @brief Convert Python parameters to C++ parameter structure
@@ -41,30 +41,45 @@ private:
    * @param py_obj Python object (PyObject)
    * @param dest Destination variable
    */
-  static void get_double_from_pyobject(PyObject *py_obj, double &dest);
+  static double get_double_from_pyobject(PyObject *py_obj);
   /**
    * @brief Get an integer value from a Python object
    *
    * @param py_obj Python object (PyObject)
    * @param dest Destination variable
    */
-  static void get_int_from_pyobject(PyObject *py_obj, int &dest);
+  static int get_int_from_pyobject(PyObject *py_obj);
   /**
    * @brief Get an unsigned long long integer value from a Python object
    *
    * @param py_obj Python object (PyObject)
    * @param dest Destination variable
    */
-  static void
-  get_unsigned_long_long_from_pyobject(PyObject *py_obj,
-                                       unsigned long long int &dest);
+  static unsigned long long
+  get_unsigned_long_long_from_pyobject(PyObject *py_obj);
   /**
    * @brief Get a short integer value from a Python object
    *
    * @param py_obj Python object (PyObject)
    * @param dest Destination variable
    */
-  static void get_short_from_pyobject(PyObject *py_obj, short &dest);
+  static short get_short_from_pyobject(PyObject *py_obj);
+  /**
+   * @brief Get the detector struct from pyobject object
+   *
+   * @param py_obj Python object (PyObject)
+   * @param dest Destination variable
+   */
+  static void get_detector_struct_from_pyobject(PyObject *py_obj,
+                                                detector_struct &dest);
+  /**
+   * @brief Get the source struct from pyobject object
+   *
+   * @param py_obj Python object (PyObject)
+   * @param dest Destination variable
+   */
+  static void get_source_struct_from_pyobject(PyObject *py_obj,
+                                              source_struct &dest);
 
 }; // class ParamAdapter
 

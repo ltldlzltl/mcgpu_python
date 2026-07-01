@@ -28,6 +28,7 @@ target_link_libraries(mcgpu PUBLIC
 add_library(PythonInterface 
     SHARED 
         python_parameter.cpp
+        python_interface.cpp
 )
 
 # Set output name to match expected import name
@@ -46,6 +47,11 @@ target_include_directories(PythonInterface
     PRIVATE
         ${Python3_INCLUDE_DIRS}
         ${Python3_NumPy_INCLUDE_DIRS}
+)
+
+target_link_libraries(PythonInterface
+    PRIVATE
+        ${Python3_LIBRARIES}
 )
 
 if (ENABLE_TESTING)
