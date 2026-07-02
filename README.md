@@ -98,6 +98,8 @@ print(output.keys())
 
 `output` 是输出结果的 Python 字典，包含`noScatter`, `compton`, `rayleigh`和`multiscatter`四项，分别为无散射、康普顿散射、瑞利散射和混合散射的仿真结果。
 
+MCGPU类的仿真并不强制依赖`.in`文件以及`.vox`文件读取，用户可自行构建输入参数的dict以及仿真输入的三维体数据。
+
 ## 8. 说明
 
 - 当前仅以 Windows + MSVC + CUDA 为主线验证。
