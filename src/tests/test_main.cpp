@@ -43,7 +43,16 @@ int main() {
   float *density = new float[Nvox];
   density_ifs.read(reinterpret_cast<char *>(density), Nvox * sizeof(float));
   density_ifs.close();
-  mcgpu.load_input(material, density, nx, ny, nz, dx, dy, dz);
+  InputImage input_image;
+  input_image.material = material;
+  input_image.density = density;
+  input_image.nx = nx;
+  input_image.ny = ny;
+  input_image.nz = nz;
+  input_image.dx = dx;
+  input_image.dy = dy;
+  input_image.dz = dz;
+  mcgpu.load_input(input_image);
 
   ScatterImage output;
   mcgpu.run(output);

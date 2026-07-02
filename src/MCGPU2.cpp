@@ -198,15 +198,14 @@ void MCGPU::initialize_from_params(const ParamStruct &params_in) {
   fflush(stdout);
 }
 
-void MCGPU::load_input(const float *material, const float *density,
-                       const int nx, const int ny, const int nz, const float dx,
-                       const float dy, const float dz) {
+void MCGPU::load_input(const InputImage &input_image) {
   // *** Read the voxel data and allocate the density map matrix. Return the
   // maximum density:
-  load_voxel_data(material, density, nx, ny, nz, dx, dy, dz, density_max,
-                  &voxel_data, &voxel_mat_dens, &voxel_mat_dens_bytes,
-                  &params.dose_ROI_x_max, &params.dose_ROI_y_max,
-                  &params.dose_ROI_z_max);
+  load_voxel_data(
+      input_image.material, input_image.density, input_image.nx, input_image.ny,
+      input_image.nz, input_image.dx, input_image.dy, input_image.dz,
+      density_max, &voxel_data, &voxel_mat_dens, &voxel_mat_dens_bytes,
+      &params.dose_ROI_x_max, &params.dose_ROI_y_max, &params.dose_ROI_z_max);
   _print_allocated();
 
   return;

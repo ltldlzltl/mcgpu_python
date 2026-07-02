@@ -12,6 +12,7 @@
 #define MCGPU2_H_
 
 #include "common_defines.h"
+#include "input_image.h"
 #include "parameters.h"
 #include "scatter_image.h"
 
@@ -23,9 +24,7 @@ public:
   // utility functions
   void initialize(const char *filename);
   void initialize_from_params(const ParamStruct &params_in);
-  void load_input(const float *material, const float *density, const int nx,
-                  const int ny, const int nz, const float dx, const float dy,
-                  const float dz);
+  void load_input(const InputImage &input_image);
   void run(ScatterImage &output);
   void clear();
   int get_output_size() const {
