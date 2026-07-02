@@ -10,6 +10,8 @@
 #include "file_io.h"
 #include "gpu_functions.h"
 
+#include <stdexcept>
+
 MCGPU::MCGPU()
     : image(nullptr), voxels_Edep(nullptr), voxel_mat_dens(nullptr),
       voxel_mat_dens_bytes(0), mfp_table_bytes(-1),
@@ -235,7 +237,8 @@ void MCGPU::run(ScatterImage &output) {
   // -- Check that the input material tables and the x-ray source are
   // consistent:
   if (!_check_consistent())
-    exit(-1);
+    throw std::runtime_error(
+        "Inconsistent input material tables and x-ray source.");
 
   // -- Pre-compute the total mass of each material present in the voxel phantom
   // (to be used in "report_materials_dose"):
@@ -832,7 +835,7 @@ void MCGPU::init_energy_spectrum(char *file_name_espc,
     printf("\n\n   !!init_energy_spectrum ERROR!! Error trying to read the "
            "energy spectrum input file \"%s\".\n\n",
            file_name_espc);
-    exit(-1);
+    throw std::runtime_error("Error opening energy spectrum file.");
   }
 
   int current_bin = -1;
@@ -845,7 +848,7 @@ void MCGPU::init_energy_spectrum(char *file_name_espc,
              MAX_ENERGY_BINS);
       printf("            A negative probability marks the end of the "
              "spectrum.\n\n");
-      exit(-1);
+      throw std::runtime_error("Too many energy bins in the input spectrum.");
     }
 
     new_line_ptr = fgets_trimmed(
@@ -857,7 +860,7 @@ void MCGPU::init_energy_spectrum(char *file_name_espc,
              "ray spectrum (%s) is not readable or incomplete (a negative "
              "probability marks the end of the spectrum).\n",
              file_name_espc);
-      exit(-1);
+      throw std::runtime_error("Error reading the energy spectrum input file.");
     }
 
     prob = -123456789.0f;
@@ -873,7 +876,7 @@ void MCGPU::init_energy_spectrum(char *file_name_espc,
       printf("\n !!init_energy_spectrum ERROR!!: invalid energy bin number "
              "%d?\n\n",
              current_bin);
-      exit(-1);
+      throw std::runtime_error("Invalid energy bin number.");
     } else if (lower_energy_bin <
                source_energy_data->espc[max_value(
                    current_bin - 1,
@@ -885,7 +888,7 @@ void MCGPU::init_energy_spectrum(char *file_name_espc,
              current_bin - 1,
              source_energy_data->espc[max_value(current_bin - 1, 0)],
              current_bin, lower_energy_bin);
-      exit(-1);
+      throw std::runtime_error("Input energy bins with decreasing energy.");
     }
 
   } while (prob >
@@ -971,7 +974,8 @@ void MCGPU::IRND0(float *W, float *F, short int *K, int N) {
       printf("\n\n !!ERROR!! IRND0: Walker sampling initialization. Negative "
              "point probability? W(%d)=%f\n\n",
              I, W[I]);
-      exit(-1);
+      throw std::runtime_error(
+          "Walker sampling initialization. Negative point probability.");
     }
     WS = WS + W[I];
   }

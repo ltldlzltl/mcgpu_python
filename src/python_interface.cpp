@@ -13,6 +13,8 @@
 #include "python_parameter.h"
 #include "scatter_image.h"
 
+#include <memory>
+
 void test_read_param(PyObject *py_params) {
   ParamStruct params;
   try {
@@ -63,11 +65,11 @@ void test_get_output(PyObject *py_output) {
 }
 
 bool run_mcgpu(PyObject *py_params, PyObject *py_input, PyObject *py_output) {
-  MCGPU mcgpu;
+  auto mcgpu = std::make_unique<MCGPU>();
   try {
     ParamStruct params;
     ParamAdapter::convert_param(py_params, params);
-    mcgpu.initialize_from_params(params);
+    mcgpu->initialize_from_params(params);
   } catch (const std::exception &e) {
     std::cerr << "Error initializing parameters: " << e.what() << std::endl;
     return false;
@@ -77,7 +79,7 @@ bool run_mcgpu(PyObject *py_params, PyObject *py_input, PyObject *py_output) {
     // Convert input image from Python to C++ structure
     InputImage input_image;
     ParamAdapter::convert_input(py_input, input_image);
-    mcgpu.load_input(input_image);
+    mcgpu->load_input(input_image);
   } catch (const std::exception &e) {
     std::cerr << "Error loading input image: " << e.what() << std::endl;
     return false;
@@ -86,7 +88,7 @@ bool run_mcgpu(PyObject *py_params, PyObject *py_input, PyObject *py_output) {
   ScatterImage output;
   try {
     // Run the MCGPU simulation
-    mcgpu.run(output);
+    mcgpu->run(output);
   } catch (const std::exception &e) {
     std::cerr << "Error during MCGPU run: " << e.what() << std::endl;
     return false;
@@ -101,7 +103,7 @@ bool run_mcgpu(PyObject *py_params, PyObject *py_input, PyObject *py_output) {
 
   try {
     // Clear resources
-    mcgpu.clear();
+    mcgpu->clear();
   } catch (const std::exception &e) {
     std::cerr << "Error clearing MCGPU resources: " << e.what() << std::endl;
     return false;

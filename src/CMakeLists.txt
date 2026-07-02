@@ -38,6 +38,10 @@ set_target_properties(PythonInterface PROPERTIES
     SUFFIX ".pyd"  # Generate .pyd extension on Windows
 )
 
+target_compile_definitions(PythonInterface PRIVATE
+    DLL_EXPORTS
+)
+
 target_link_libraries(PythonInterface
     PUBLIC
         mcgpu
