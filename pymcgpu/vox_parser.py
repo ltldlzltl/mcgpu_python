@@ -2,7 +2,7 @@
  @Author: Tianling Lyu
  @Date: 2026-07-02 12:24:37
  @LastEditors: Tianling Lyu
- @LastEditTime: 2026-07-02 12:44:29
+ @LastEditTime: 2026-07-02 14:27:03
  @FilePath: /mcgpu_python/pymcgpu/vox_parser.py
 """
 import gzip
@@ -59,7 +59,6 @@ def read_vox(filename: str):
 		total_voxels = nx * ny * nz
 		material = np.empty(total_voxels, dtype=np.float32)
 		density = np.empty(total_voxels, dtype=np.float32)
-		density_max = np.full(MAX_MATERIALS, -999.0, dtype=np.float32)
 
 		index = 0
 		for line in _iter_data_lines(handle):
@@ -85,7 +84,6 @@ def read_vox(filename: str):
 
 			material[index] = np.float32(material_id)
 			density[index] = np.float32(voxel_density)
-			density_max[material_id - 1] = max(density_max[material_id - 1], voxel_density)
 			index += 1
 
 		if index != total_voxels:
