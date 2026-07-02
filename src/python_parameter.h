@@ -9,8 +9,11 @@
 #ifndef MCGPU2_PYTHON_PARAMETER_H_
 #define MCGPU2_PYTHON_PARAMETER_H_
 
+#include "input_image.h"
 #include "parameters.h"
+#include "scatter_image.h"
 #include <Python.h>
+
 
 /**
  * @brief Adapts Python parameters to C++ parameter structure
@@ -24,7 +27,9 @@ public:
    * @param py_params Python object containing parameters
    * @param params reference to C++ parameter structure to populate
    */
-  static void convert(PyObject *py_params, ParamStruct &params);
+  static void convert_param(PyObject *py_params, ParamStruct &params);
+  static void convert_input(PyObject *py_input, InputImage &input_image);
+  static void convert_output(PyObject *py_output, ScatterImage &output);
 
 private:
   /**

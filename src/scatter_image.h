@@ -2,6 +2,13 @@
  * @Author: Tianling Lyu
  * @Date: 2026-06-29 15:55:08
  * @LastEditors: Tianling Lyu
+ * @LastEditTime: 2026-07-02 10:19:50
+ * @FilePath: /mcgpu_python/src/scatter_image.h
+ */
+/*
+ * @Author: Tianling Lyu
+ * @Date: 2026-06-29 15:55:08
+ * @LastEditors: Tianling Lyu
  * @LastEditTime: 2026-06-29 15:58:11
  * @FilePath: /mcgpu_python/src/scatter_image.h
  */
@@ -15,17 +22,18 @@ struct ScatterImage {
   float *compton;
   float *rayleigh;
   float *multiscatter;
-  int nx, ny;
+  int nx, ny, nz;
 
   ScatterImage()
-      : nx(0), ny(0), noScatter(nullptr), compton(nullptr), rayleigh(nullptr),
-        multiscatter(nullptr) {}
+      : nx(0), ny(0), nz(0), noScatter(nullptr), compton(nullptr),
+        rayleigh(nullptr), multiscatter(nullptr) {}
   ~ScatterImage() { clear(); }
 
   void allocate(int r_nx, int r_ny, int r_nz = 1) {
     clear();
     nx = r_nx;
     ny = r_ny;
+    nz = r_nz;
     CHECK_AND_DELETE(noScatter);
     CHECK_AND_DELETE(compton);
     CHECK_AND_DELETE(rayleigh);
@@ -40,6 +48,7 @@ struct ScatterImage {
   void clear() {
     nx = 0;
     ny = 0;
+    nz = 0;
     CHECK_AND_DELETE(noScatter);
     CHECK_AND_DELETE(compton);
     CHECK_AND_DELETE(rayleigh);

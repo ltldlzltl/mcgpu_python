@@ -64,7 +64,7 @@ def _normalize3(x: float, y: float, z: float):
 	return x * inv, y * inv, z * inv
 
 
-def read_input(file_path: str) -> dict:
+def read_param(file_path: str) -> dict:
 	params = {
 		"total_histories": 0,
 		"seed_input": 0,
@@ -498,5 +498,5 @@ def read_input(file_path: str) -> dict:
 
 if __name__ == "__main__":
 	file_path = "../test/110kVp_water15cm.in"
-	params = read_input(file_path)
+	params = read_param(file_path)
 	print(params)

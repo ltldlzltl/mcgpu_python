@@ -7,7 +7,21 @@
  */
 
 #include "python_parameter.h"
+#include <cstring>
+#include <numpy/arrayobject.h>
 #include <stdexcept>
+
+
+namespace {
+bool ensure_numpy_initialized() {
+  static bool initialized = false;
+  if (!initialized) {
+    import_array1(false);
+    initialized = true;
+  }
+  return initialized;
+}
+} // namespace
 
 PyObject *GetAttr(PyObject *obj, const char *attr_name) {
   PyObject *attr = nullptr;
@@ -27,7 +41,7 @@ PyObject *GetAttr(PyObject *obj, const char *attr_name) {
   return attr;
 }
 
-void ParamAdapter::convert(PyObject *py_params, ParamStruct &params) {
+void ParamAdapter::convert_param(PyObject *py_params, ParamStruct &params) {
   try {
     // Extract values from the Python object and populate the C++ structure
     params.total_histories = get_unsigned_long_long_from_pyobject(
@@ -127,6 +141,123 @@ void ParamAdapter::convert(PyObject *py_params, ParamStruct &params) {
   }
 
   return;
+}
+
+void ParamAdapter::convert_input(PyObject *py_input, InputImage &input_image) {
+  if (!ensure_numpy_initialized()) {
+    throw std::runtime_error("Failed to initialize NumPy C-API.");
+  }
+
+  // Implement the conversion logic from Python input to C++ InputImage
+  // This is a placeholder implementation; you need to fill in the details
+  // based on the structure of InputImage and the expected Python input.
+  if (PyDict_Check(py_input)) {
+    // Example: Extracting material and density arrays from Python input
+    PyObject *py_material = GetAttr(py_input, "material");
+    PyObject *py_density = GetAttr(py_input, "density");
+
+    if (PyArray_Check(py_material) && PyArray_Check(py_density)) {
+      PyArrayObject *material_array =
+          reinterpret_cast<PyArrayObject *>(py_material);
+      PyArrayObject *density_array =
+          reinterpret_cast<PyArrayObject *>(py_density);
+
+      if (PyArray_TYPE(material_array) != NPY_FLOAT ||
+          PyArray_TYPE(density_array) != NPY_FLOAT) {
+        throw std::runtime_error(
+            "Expected float32 numpy arrays for material and density.");
+      }
+
+      if (PyArray_NDIM(material_array) != 3 ||
+          PyArray_NDIM(density_array) != 3) {
+        throw std::runtime_error(
+            "Expected 3D numpy arrays for material and density.");
+      }
+
+      if (PyArray_DIM(material_array, 0) != PyArray_DIM(density_array, 0) ||
+          PyArray_DIM(material_array, 1) != PyArray_DIM(density_array, 1) ||
+          PyArray_DIM(material_array, 2) != PyArray_DIM(density_array, 2)) {
+        throw std::runtime_error(
+            "Material and density arrays must have the same shape.");
+      }
+
+      input_image.material = static_cast<float *>(PyArray_DATA(material_array));
+      input_image.density = static_cast<float *>(PyArray_DATA(density_array));
+
+      // Extract dimensions and voxel sizes
+      input_image.nx = static_cast<int>(PyArray_DIM(material_array, 2));
+      input_image.ny = static_cast<int>(PyArray_DIM(material_array, 1));
+      input_image.nz = static_cast<int>(PyArray_DIM(material_array, 0));
+
+      // Assuming voxel sizes are provided as attributes in the Python object
+      input_image.dx = get_double_from_pyobject(GetAttr(py_input, "dx"));
+      input_image.dy = get_double_from_pyobject(GetAttr(py_input, "dy"));
+      input_image.dz = get_double_from_pyobject(GetAttr(py_input, "dz"));
+    } else {
+      throw std::runtime_error(
+          "Expected numpy arrays for material and density.");
+    }
+  } else {
+    throw std::runtime_error("Expected a Python dict object for InputImage.");
+  }
+}
+
+void ParamAdapter::convert_output(PyObject *py_output, ScatterImage &output) {
+  // Implement the conversion logic from C++ ScatterImage to Python output
+  // This is a placeholder implementation; you need to fill in the details
+  // based on the structure of ScatterImage and the expected Python output.
+  if (PyDict_Check(py_output)) {
+    npy_intp output_dimensions[3] = {output.nz, output.ny,
+                                     output.nx}; // Note the order
+    const size_t output_size = static_cast<size_t>(output.nx) *
+                               static_cast<size_t>(output.ny) *
+                               static_cast<size_t>(output.nz);
+
+    if (output_size > 0 &&
+        (output.noScatter == nullptr || output.compton == nullptr ||
+         output.rayleigh == nullptr || output.multiscatter == nullptr)) {
+      throw std::runtime_error("ScatterImage buffers are not allocated.");
+    }
+
+    PyObject *py_noScatter = PyArray_SimpleNew(3, output_dimensions, NPY_FLOAT);
+    PyObject *py_compton = PyArray_SimpleNew(3, output_dimensions, NPY_FLOAT);
+    PyObject *py_rayleigh = PyArray_SimpleNew(3, output_dimensions, NPY_FLOAT);
+    PyObject *py_multiscatter =
+        PyArray_SimpleNew(3, output_dimensions, NPY_FLOAT);
+
+    if (!py_noScatter || !py_compton || !py_rayleigh || !py_multiscatter) {
+      Py_XDECREF(py_noScatter);
+      Py_XDECREF(py_compton);
+      Py_XDECREF(py_rayleigh);
+      Py_XDECREF(py_multiscatter);
+      throw std::runtime_error("Failed to allocate NumPy output arrays.");
+    }
+
+    if (output_size > 0) {
+      std::memcpy(PyArray_DATA(reinterpret_cast<PyArrayObject *>(py_noScatter)),
+                  output.noScatter, output_size * sizeof(float));
+      std::memcpy(PyArray_DATA(reinterpret_cast<PyArrayObject *>(py_compton)),
+                  output.compton, output_size * sizeof(float));
+      std::memcpy(PyArray_DATA(reinterpret_cast<PyArrayObject *>(py_rayleigh)),
+                  output.rayleigh, output_size * sizeof(float));
+      std::memcpy(
+          PyArray_DATA(reinterpret_cast<PyArrayObject *>(py_multiscatter)),
+          output.multiscatter, output_size * sizeof(float));
+    }
+
+    PyDict_SetItemString(py_output, "noScatter", py_noScatter);
+    PyDict_SetItemString(py_output, "compton", py_compton);
+    PyDict_SetItemString(py_output, "rayleigh", py_rayleigh);
+    PyDict_SetItemString(py_output, "multiscatter", py_multiscatter);
+    // Decrease reference counts for the arrays since PyDict_SetItemString
+    // increases the reference count.
+    Py_DECREF(py_noScatter);
+    Py_DECREF(py_compton);
+    Py_DECREF(py_rayleigh);
+    Py_DECREF(py_multiscatter);
+  } else {
+    throw std::runtime_error("Expected a Python dict object for ScatterImage.");
+  }
 }
 
 void ParamAdapter::get_string_from_pyobject(PyObject *py_obj, char *dest,
