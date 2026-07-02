@@ -32,35 +32,26 @@ void ParamAdapter::convert(PyObject *py_params, ParamStruct &params) {
     // Extract values from the Python object and populate the C++ structure
     params.total_histories = get_unsigned_long_long_from_pyobject(
         GetAttr(py_params, "total_histories"));
-    printf("total_histories: %llu\n", params.total_histories);
     params.seed_input = get_int_from_pyobject(GetAttr(py_params, "seed_input"));
-    printf("seed_input: %d\n", params.seed_input);
     params.gpu_id = get_int_from_pyobject(GetAttr(py_params, "gpu_id"));
-    printf("gpu_id: %d\n", params.gpu_id);
     params.num_threads_per_block =
         get_int_from_pyobject(GetAttr(py_params, "num_threads_per_block"));
-    printf("num_threads_per_block: %d\n", params.num_threads_per_block);
     params.histories_per_thread =
         get_int_from_pyobject(GetAttr(py_params, "histories_per_thread"));
-    printf("histories_per_thread: %d\n", params.histories_per_thread);
 
     // Extract file names
     get_string_from_pyobject(GetAttr(py_params, "file_name_voxels"),
                              params.file_name_voxels,
                              sizeof(params.file_name_voxels));
-    printf("file_name_voxels: %s\n", params.file_name_voxels);
     get_string_from_pyobject(GetAttr(py_params, "file_name_output"),
                              params.file_name_output,
                              sizeof(params.file_name_output));
-    printf("file_name_output: %s\n", params.file_name_output);
     get_string_from_pyobject(GetAttr(py_params, "file_name_espc"),
                              params.file_name_espc,
                              sizeof(params.file_name_espc));
-    printf("file_name_espc: %s\n", params.file_name_espc);
     get_string_from_pyobject(GetAttr(py_params, "file_dose_output"),
                              params.file_dose_output,
                              sizeof(params.file_dose_output));
-    printf("file_dose_output: %s\n", params.file_dose_output);
     auto py_file_name_materials = GetAttr(py_params, "file_name_materials");
     if (PyList_Check(py_file_name_materials)) {
       int num_materials = PyList_Size(py_file_name_materials);
@@ -69,57 +60,39 @@ void ParamAdapter::convert(PyObject *py_params, ParamStruct &params) {
         get_string_from_pyobject(py_material_name,
                                  params.file_name_materials[i],
                                  sizeof(params.file_name_materials[i]));
-        printf("file_name_materials[%d]: %s\n", i,
-               params.file_name_materials[i]);
       }
     }
 
     // Extract other parameters
     params.output_proj_type =
         get_int_from_pyobject(GetAttr(py_params, "output_proj_type"));
-    printf("output_proj_type: %d\n", params.output_proj_type);
     params.num_projections =
         get_int_from_pyobject(GetAttr(py_params, "num_projections"));
-    printf("num_projections: %d\n", params.num_projections);
     params.D_angle = get_double_from_pyobject(GetAttr(py_params, "D_angle"));
-    printf("D_angle: %f\n", params.D_angle);
     params.angularROI_0 =
         get_double_from_pyobject(GetAttr(py_params, "angularROI_0"));
-    printf("angularROI_0: %f\n", params.angularROI_0);
     params.angularROI_1 =
         get_double_from_pyobject(GetAttr(py_params, "angularROI_1"));
-    printf("angularROI_1: %f\n", params.angularROI_1);
     params.initial_angle =
         get_double_from_pyobject(GetAttr(py_params, "initial_angle"));
-    printf("initial_angle: %f\n", params.initial_angle);
     params.dose_ROI_x_min =
         get_short_from_pyobject(GetAttr(py_params, "dose_ROI_x_min"));
-    printf("dose_ROI_x_min: %d\n", params.dose_ROI_x_min);
     params.dose_ROI_x_max =
         get_short_from_pyobject(GetAttr(py_params, "dose_ROI_x_max"));
-    printf("dose_ROI_x_max: %d\n", params.dose_ROI_x_max);
     params.dose_ROI_y_min =
         get_short_from_pyobject(GetAttr(py_params, "dose_ROI_y_min"));
-    printf("dose_ROI_y_min: %d\n", params.dose_ROI_y_min);
     params.dose_ROI_y_max =
         get_short_from_pyobject(GetAttr(py_params, "dose_ROI_y_max"));
-    printf("dose_ROI_y_max: %d\n", params.dose_ROI_y_max);
     params.dose_ROI_z_min =
         get_short_from_pyobject(GetAttr(py_params, "dose_ROI_z_min"));
-    printf("dose_ROI_z_min: %d\n", params.dose_ROI_z_min);
     params.dose_ROI_z_max =
         get_short_from_pyobject(GetAttr(py_params, "dose_ROI_z_max"));
-    printf("dose_ROI_z_max: %d\n", params.dose_ROI_z_max);
     params.SRotAxisD =
         get_double_from_pyobject(GetAttr(py_params, "SRotAxisD"));
-    printf("SRotAxisD: %f\n", params.SRotAxisD);
     params.vertical_translation_per_projection = get_double_from_pyobject(
         GetAttr(py_params, "vertical_translation_per_projection"));
-    printf("vertical_translation_per_projection: %f\n",
-           params.vertical_translation_per_projection);
     params.flag_material_dose =
         get_int_from_pyobject(GetAttr(py_params, "flag_material_dose"));
-    printf("flag_material_dose: %d\n", params.flag_material_dose);
 
     // Extract detector and source data
     if (params.num_projections == 1) {
@@ -148,8 +121,8 @@ void ParamAdapter::convert(PyObject *py_params, ParamStruct &params) {
       }
     }
   } catch (const std::exception &e) {
-    printf("Error converting Python parameters to C++ structure: %s\n",
-           e.what());
+    fprintf(stderr, "Error converting Python parameters to C++ structure: %s\n",
+            e.what());
     throw; // Rethrow the exception to propagate it further
   }
 

@@ -2,9 +2,10 @@
  * @Author: Tianling Lyu
  * @Date: 2026-06-30 10:14:03
  * @LastEditors: Tianling Lyu
- * @LastEditTime: 2026-06-30 10:15:51
+ * @LastEditTime: 2026-07-01 15:23:11
  * @FilePath: /mcgpu_python/src/python_parameter.h
  */
+
 #ifndef MCGPU2_PYTHON_PARAMETER_H_
 #define MCGPU2_PYTHON_PARAMETER_H_
 
@@ -15,7 +16,7 @@
  * @brief Adapts Python parameters to C++ parameter structure
  *
  */
-class DLL_EXPORT ParamAdapter {
+class ParamAdapter {
 public:
   /**
    * @brief Convert Python parameters to C++ parameter structure
