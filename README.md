@@ -20,7 +20,7 @@ Python wrapper for MC-GPU (C++/CUDA core + Python interface).
 - CMake >= 3.25
 - NumPy
 - CUDA Toolkit >= 11.1（项目当前配置支持多架构）
-- Windows + MSVC（当前仓库已按该链路验证）
+- Windows + MSVC（当前仓库已按该链路验证，Linux链路尚未验证）
 
 依赖声明见 [pyproject.toml](pyproject.toml)。
 
