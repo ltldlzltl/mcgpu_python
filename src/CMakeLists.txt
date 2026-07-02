@@ -32,11 +32,18 @@ add_library(PythonInterface
 )
 
 # Set output name to match expected import name
-set_target_properties(PythonInterface PROPERTIES
-    OUTPUT_NAME "mcgpu_python"
-    PREFIX ""  # Remove lib prefix on Windows
-    SUFFIX ".pyd"  # Generate .pyd extension on Windows
-)
+if (WIN32)
+    set_target_properties(PythonInterface PROPERTIES
+        OUTPUT_NAME "mcgpu_python"
+        PREFIX ""
+        SUFFIX ".pyd"
+    )
+else()
+    set_target_properties(PythonInterface PROPERTIES
+        OUTPUT_NAME "mcgpu_python"
+        PREFIX ""
+    )
+endif()
 
 target_compile_definitions(PythonInterface PRIVATE
     DLL_EXPORTS

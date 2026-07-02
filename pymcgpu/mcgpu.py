@@ -8,17 +8,16 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from .clib import (
+    default_extension_base_path,
     find_symbol,
     load_extension,
     read_exports,
     resolve_extension_path,
 )
 
-EXTENSION_BASE_PATH = ROOT / "bin" / "Release" / "mcgpu_python"
-
 class MCGPU:
     def __init__(self, params: dict):
-        self.extension_path = resolve_extension_path(EXTENSION_BASE_PATH)
+        self.extension_path = resolve_extension_path(default_extension_base_path())
         self.exports = read_exports(self.extension_path)
         self.dll = load_extension(self.extension_path)
         self.params = params

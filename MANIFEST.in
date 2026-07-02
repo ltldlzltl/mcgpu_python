@@ -1,0 +1,7 @@
+include pyproject.toml
+include setup.py
+recursive-include pymcgpu *.py
+recursive-include src *
+recursive-include depends *
+recursive-include data *
+recursive-include test *

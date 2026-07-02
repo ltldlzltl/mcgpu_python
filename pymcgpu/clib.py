@@ -2,12 +2,47 @@ from __future__ import annotations
 
 import ctypes
 import importlib.machinery
-import os
 import platform
 import subprocess
-import sys
 from pathlib import Path
 from typing import Iterable
+
+
+def default_extension_base_path() -> Path:
+	"""Return the preferred extension-module base path.
+
+	When the package is installed, the native library is expected under
+	``pymcgpu/native``. In the source tree, fall back to the repository build
+	output under ``bin/Release``.
+	"""
+	package_root = Path(__file__).resolve().parent
+	installed_base = package_root / "native" / "mcgpu_python"
+	if _has_extension_candidate(installed_base):
+		return installed_base
+
+	repo_root = package_root.parent
+	repo_base = repo_root / "bin" / "Release" / "mcgpu_python"
+	if _has_extension_candidate(repo_base):
+		return repo_base
+
+	return installed_base
+
+
+def _has_extension_candidate(base_path: Path) -> bool:
+	if base_path.exists():
+		return True
+	if base_path.suffix:
+		return False
+	for suffix in importlib.machinery.EXTENSION_SUFFIXES:
+		if base_path.with_name(base_path.name + suffix).exists():
+			return True
+	if base_path.with_suffix(".pyd").exists():
+		return True
+	if base_path.with_suffix(".so").exists():
+		return True
+	if base_path.with_suffix(".dll").exists():
+		return True
+	return False
 
 
 def _candidate_tool_commands() -> list[list[str]]:

@@ -39,7 +39,9 @@ int guestimate_GPU_performance(int gpu_id)
 	cudaGetDeviceProperties(&deviceProp, gpu_id);
 	float num_cores = (float)_ConvertSMVer2Cores(deviceProp.major, deviceProp.minor) * deviceProp.multiProcessorCount;
 	float comp_capability = (float)deviceProp.major;
-	float frequency = deviceProp.clockRate * 1.0e-6f;
+	int clock_rate_khz = 0;
+	cudaDeviceGetAttribute(&clock_rate_khz, cudaDevAttrClockRate, gpu_id);
+	float frequency = (float)clock_rate_khz * 1.0e-6f;
 
 	return (int)(2.0f * num_cores * frequency * comp_capability + 100.0f + 0.50f);
 }
@@ -130,14 +132,18 @@ void init_CUDA_device(int *gpu_id, int myID, int numprocs,
 
 	printf("\n       ==> CUDA: %d CUDA enabled GPU detected! Using device #%d: \"%s\"\n", deviceCount, (*gpu_id), deviceProp.name);
 	printf("                 Compute capability: %d.%d, Number multiprocessors: %d, Number cores: %d\n", deviceProp.major, deviceProp.minor, deviceProp.multiProcessorCount, GPU_cores);
-	printf("                 Clock rate: %.2f GHz, Global memory: %.3f Mbyte, Constant memory: %.2f kbyte\n", deviceProp.clockRate * 1.0e-6f, deviceProp.totalGlobalMem / (1024.f * 1024.f), deviceProp.totalConstMem / 1024.f);
+	int clock_rate_khz = 0;
+	checkCudaErrors(cudaDeviceGetAttribute(&clock_rate_khz, cudaDevAttrClockRate, *gpu_id));
+	printf("                 Clock rate: %.2f GHz, Global memory: %.3f Mbyte, Constant memory: %.2f kbyte\n", (float)clock_rate_khz * 1.0e-6f, deviceProp.totalGlobalMem / (1024.f * 1024.f), deviceProp.totalConstMem / 1024.f);
 	printf("                 Shared memory per block: %.2f kbyte, Registers per block: %.2f kbyte\n", deviceProp.sharedMemPerBlock / 1024.f, deviceProp.regsPerBlock / 1024.f);
 	int driverVersion = 0, runtimeVersion = 0;
 	cudaDriverGetVersion(&driverVersion);
 	cudaRuntimeGetVersion(&runtimeVersion);
 	printf("                 CUDA Driver Version: %d.%d, Runtime Version: %d.%d\n", driverVersion / 1000, driverVersion % 100, runtimeVersion / 1000, runtimeVersion % 100);
 
-	if (0 != deviceProp.kernelExecTimeoutEnabled)
+	int kernel_exec_timeout = 0;
+	checkCudaErrors(cudaDeviceGetAttribute(&kernel_exec_timeout, cudaDevAttrKernelExecTimeout, *gpu_id));
+	if (0 != kernel_exec_timeout)
 	{
 		printf("\n\n\n   !!WARNING!! The selected GPU is connected to a display and therefore CUDA driver will limit the kernel run time to 5 seconds and the simulation will likely fail!!\n");
 		printf("              You can fix this by executing the simulation in a different GPU (select number in the input file) or by turning off the window manager and using the text-only Linux shell.\n\n\n");

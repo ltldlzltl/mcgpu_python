@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from pymcgpu.clib import (
+    default_extension_base_path,
     find_symbol,
     load_extension,
     read_exports,
@@ -24,7 +25,7 @@ from pymcgpu.clib import (
 from pymcgpu.param_parser import read_param
 
 
-EXTENSION_BASE_PATH = ROOT / "bin" / "Release" / "mcgpu_python"
+EXTENSION_BASE_PATH = default_extension_base_path()
 
 def _bind_pyobject_function(dll: ctypes.PyDLL, symbol: str):
     function = getattr(dll, symbol)

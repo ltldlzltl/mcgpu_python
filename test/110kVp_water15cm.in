@@ -1,0 +1,61 @@
+# >>>> INPUT FILE FOR MC-GPU >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+# [SECTION SIMULATION CONFIG v.2009-05-12]
+6553600000.0                           # TOTAL NUMBER OF HISTORIES, OR SIMULATION TIME IN SECONDS IF VALUE < 100000
+271828182                       # RANDOM SEED (ranecu PRNG)
+0                               # GPU NUMBER TO USE WHEN MPI IS NOT USED, OR TO BE AVOIDED IN MPI RUNS
+512                             # GPU THREADS PER CUDA BLOCK (multiple of 32)
+1024                             # SIMULATED HISTORIES PER GPU THREAD
+
+# [SECTION SOURCE v.2011-07-12]
+D:/code/mcgpu_python/test/110kv_03mmCu_0601.spc                     # X-RAY ENERGY SPECTRUM FILE
+15.000000 -46.700000 15.000000                # SOURCE POSITION: X Y Z [cm]
+0.0    1.0   0.0                # SOURCE DIRECTION COSINES: U V W
+-1 -1                      # POLAR AND AZIMUTHAL APERTURES FOR THE FAN BEAM [degrees] (input negative to automatically cover the whole detector)
+
+# [SECTION IMAGE DETECTOR v.2009-12-02]
+1                             # OUTPUT IMAGE TYPE? [1/2/3] (Raw, Ascii, Raw and Ascii)
+D:/code/mcgpu_python/output/110kv_03mmCu_water15cm              # OUTPUT IMAGE FILE NAME
+256 256                      # NUMBER OF PIXELS IN THE IMAGE: Nx Nz
+100.00128 100.00128                    # IMAGE SIZE (width, height): Dx Dz [cm]
+114.0                           # SOURCE-TO-DETECTOR DISTANCE (detector set in front of the source, perpendicular to the initial direction)
+
+# [SECTION CT SCAN TRAJECTORY v.2011-10-25]
+2                              # NUMBER OF PROJECTIONS (beam must be perpendicular to Z axis, set to 1 for a single projection)
+4.0                             # ANGLE BETWEEN PROJECTIONS [degrees] (360/num_projections for full CT)
+270.0  3870.0                     # ANGLES OF INTEREST (projections outside the input interval will be skipped)
+61.7                            # SOURCE-TO-ROTATION AXIS DISTANCE (rotation radius, axis parallel to Z)
+0.0                            # VERTICAL TRANSLATION BETWEEN PROJECTIONS (HELICAL SCAN)
+
+# [SECTION DOSE DEPOSITION v.2012-12-12]
+NO                             # TALLY MATERIAL DOSE? [YES/NO] (electrons not transported, x-ray energy locally deposited at interaction)
+NO                             # TALLY 3D VOXEL DOSE? [YES/NO] (dose measured separately for each voxel)
+dose                 # OUTPUT VOXEL DOSE FILE NAME
+1  3                            # VOXEL DOSE ROI: X-index min max (first voxel has index 1)
+1  1                            # VOXEL DOSE ROI: Y-index min max
+1  2                            # VOXEL DOSE ROI: Z-index min max
+
+# [SECTION VOXELIZED GEOMETRY FILE v.2009-11-30]
+D:/code/mcgpu_python/test/column_15cm.vox                     # VOXEL GEOMETRY FILE (penEasy 2008 format; .gz accepted)
+
+# [SECTION MATERIAL FILE LIST v.2009-11-30]
+D:/code/mcgpu_python/data/material/air__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/adipose_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/brain_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/bone_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/blood_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/breast_75-25_Hammerstein__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/cartilage_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/connective_Woodard__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/glands_others_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/liver_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/lung_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/muscle_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/PMMA__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/red_marrow_Woodard__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/skin_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/soft_tissue_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/stomach_intestines_ICRP110__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/titanium__5-120keV.mcgpu
+D:/code/mcgpu_python/data/material/water__5-120keV.mcgpu
+# >>>> END INPUT FILE >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
