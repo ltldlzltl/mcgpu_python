@@ -1,0 +1,6 @@
+include pyproject.toml
+include setup.py
+include CMakeLists.txt
+recursive-include pymcgpu *.py
+recursive-include src *
+recursive-include 3rdparty *
