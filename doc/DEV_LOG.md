@@ -3,6 +3,11 @@
 - [ ] 其他原始测试案例修改
 - [ ] 双 raw 代替 vox 测试案例添加
 
+##### 20260708
+
+- [x] 1. 简化了 setup.py 的安装逻辑，删除了 Cmake 不分的建构逻辑，改为外部 CMake 构建，setup.py 仅负责安装 Python 包和 .so 文件。
+- [x] 2. 新增 setup_env.sh 脚本，自动安装 CMake、Python3、pip、numpy、scipy、matplotlib、pybind11 等依赖，支持完整构建 conda 环境。
+
 ##### 20260707
 
 - [x] 1. CMakeLists.txt 重构：清理 Windows 专用代码（MSVC /openmp、-ls·tdc++fs），重构整体 CmakeLists 项目框架与链接方式，严格限制 private/public 依赖，删除不必要的 find_package，删除不必要的 CMAKE_CXX_STANDARD 设置。
